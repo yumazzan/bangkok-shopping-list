@@ -315,21 +315,49 @@ function slideTo(i) {
   renderLightbox();
 }
 
-function addLightboxPhoto(input) {
+function resizeImageFile(file, maxDim, quality) {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = (ev) => {
+      const img = new Image();
+      img.onload = () => {
+        let { width, height } = img;
+        if (width > maxDim || height > maxDim) {
+          if (width > height) { height = Math.round((height * maxDim) / width); width = maxDim; }
+          else { width = Math.round((width * maxDim) / height); height = maxDim; }
+        }
+        const canvas = document.createElement('canvas');
+        canvas.width = width;
+        canvas.height = height;
+        canvas.getContext('2d').drawImage(img, 0, 0, width, height);
+        resolve(canvas.toDataURL('image/jpeg', quality));
+      };
+      img.onerror = reject;
+      img.src = ev.target.result;
+    };
+    reader.onerror = reject;
+    reader.readAsDataURL(file);
+  });
+}
+
+async function addLightboxPhoto(input) {
   const file = input.files[0];
   if (!file) return;
-  const reader = new FileReader();
-  reader.onload = (ev) => {
-    if (!lbWorkingImg) {
-      lbWorkingImg = ev.target.result;
-    } else {
-      lbWorkingImages.push(ev.target.result);
-    }
-    lbSlide = currentGallery().length - 1;
-    renderLightbox();
-  };
-  reader.readAsDataURL(file);
   input.value = '';
+  let dataUrl;
+  try {
+    dataUrl = await resizeImageFile(file, 1280, 0.82);
+  } catch (e) {
+    showToast('사진을 처리하지 못했어. 다시 시도해줘.');
+    return;
+  }
+  if (!lbWorkingImg) {
+    lbWorkingImg = dataUrl;
+  } else {
+    lbWorkingImages.push(dataUrl);
+  }
+  lbSlide = currentGallery().length - 1;
+  renderLightbox();
 }
 
 function removeLightboxPhoto(index) {
@@ -369,7 +397,22 @@ async function saveLightbox() {
 
   if (!name) { showToast('상품명을 입력해줘.'); return; }
 
-  const body = { store, name, price, note, want_rating, img: lbWorkingImg || '', images: lbWorkingImages || [] };
+  const body = { store, name, price, note, want_rating };
+  if (lbIsNew) {
+    body.img = lbWorkingImg || '';
+    body.images = lbWorkingImages || [];
+  } else {
+    // Skip resending photos that weren't touched — they're the biggest part of the payload.
+    if ((lbWorkingImg || '') !== (lbItem.img || '')) body.img = lbWorkingImg || '';
+    if (JSON.stringify(lbWorkingImages || []) !== JSON.stringify(lbItem.images || [])) {
+      body.images = lbWorkingImages || [];
+    }
+  }
+
+  const saveBtn = document.getElementById('lb-save-btn');
+  const cancelBtn = document.getElementById('lb-cancel-btn');
+  if (saveBtn) { saveBtn.disabled = true; saveBtn.textContent = '저장 중...'; }
+  if (cancelBtn) cancelBtn.disabled = true;
 
   try {
     const res = await fetch(
@@ -387,6 +430,8 @@ async function saveLightbox() {
     await loadItems();
   } catch (e) {
     showToast('저장에 실패했어. 다시 시도해줘.');
+    if (saveBtn) { saveBtn.disabled = false; saveBtn.textContent = '저장'; }
+    if (cancelBtn) cancelBtn.disabled = false;
   }
 }
 
@@ -483,8 +528,8 @@ function renderLightbox() {
         <label>메모</label>
         <textarea id="lb-note">${escapeHTML(lbItem.note)}</textarea>
         <div class="formbtns">
-          <button class="btn primary" onclick="saveLightbox()">저장</button>
-          <button class="btn" onclick="${lbIsNew ? 'closeLightbox()' : 'cancelLightboxEdit()'}">취소</button>
+          <button class="btn primary" id="lb-save-btn" onclick="saveLightbox()">저장</button>
+          <button class="btn" id="lb-cancel-btn" onclick="${lbIsNew ? 'closeLightbox()' : 'cancelLightboxEdit()'}">취소</button>
         </div>
       </div>
     </div>
