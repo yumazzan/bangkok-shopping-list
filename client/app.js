@@ -12,11 +12,18 @@ const username = (params.get('user') || '').trim();
 if (!username) {
   window.location.href = 'index.html';
 }
-document.getElementById('userLabel').textContent = username + '님의 목록  ·  ' ;
+const userLabelEl = document.getElementById('userLabel');
+userLabelEl.textContent = username + '님의 목록  ·  ';
 const backLink = document.createElement('a');
 backLink.href = 'index.html';
 backLink.textContent = '다른 이름으로 열기';
-document.getElementById('userLabel').appendChild(backLink);
+userLabelEl.appendChild(backLink);
+userLabelEl.appendChild(document.createTextNode('  ·  '));
+const renameBtn = document.createElement('button');
+renameBtn.className = 'linklike';
+renameBtn.textContent = '이름 변경';
+renameBtn.onclick = renameUser;
+userLabelEl.appendChild(renameBtn);
 
 let items = [];
 let currentTab = 'all';
@@ -239,6 +246,31 @@ async function deleteItem(id) {
     await loadItems();
   } catch (e) {
     showToast('삭제에 실패했어. 다시 시도해줘.');
+  }
+}
+
+async function renameUser() {
+  const next = prompt('새 이름을 입력해줘', username);
+  if (next === null) return;
+  const newUsername = next.trim();
+  if (!newUsername) { showToast('이름을 입력해줘.'); return; }
+  if (newUsername.length > 40) { showToast('이름이 너무 길어요.'); return; }
+  if (newUsername === username) return;
+
+  try {
+    const res = await fetch(apiUrl(`/api/users/${encodeURIComponent(username)}/rename`), {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ newUsername }),
+    });
+    if (res.status === 409) {
+      showToast('이미 사용 중인 이름이에요. 다른 이름으로 해줘.');
+      return;
+    }
+    if (!res.ok) throw new Error('rename failed');
+    window.location.href = 'list.html?user=' + encodeURIComponent(newUsername);
+  } catch (e) {
+    showToast('이름 변경에 실패했어. 다시 시도해줘.');
   }
 }
 

@@ -26,6 +26,45 @@ function normalizeUsername(raw) {
 
 app.get('/health', (req, res) => res.json({ ok: true }));
 
+// list all usernames that have at least one item
+app.get('/api/users', async (req, res) => {
+  const { data, error } = await supabase
+    .from('shopping_items')
+    .select('username')
+    .order('username', { ascending: true });
+
+  if (error) return res.status(500).json({ error: error.message });
+  const usernames = [...new Set((data || []).map((row) => row.username))];
+  res.json(usernames);
+});
+
+// rename a user (moves all their items to the new username)
+app.post('/api/users/:username/rename', async (req, res) => {
+  const username = normalizeUsername(req.params.username);
+  const newUsername = normalizeUsername((req.body || {}).newUsername);
+  if (!username) return res.status(400).json({ error: 'invalid username' });
+  if (!newUsername) return res.status(400).json({ error: 'invalid newUsername' });
+  if (newUsername === username) return res.json({ ok: true, username: newUsername });
+
+  const { count, error: checkError } = await supabase
+    .from('shopping_items')
+    .select('id', { count: 'exact', head: true })
+    .eq('username', newUsername);
+
+  if (checkError) return res.status(500).json({ error: checkError.message });
+  if (count && count > 0) {
+    return res.status(409).json({ error: 'newUsername already in use' });
+  }
+
+  const { error } = await supabase
+    .from('shopping_items')
+    .update({ username: newUsername })
+    .eq('username', username);
+
+  if (error) return res.status(500).json({ error: error.message });
+  res.json({ ok: true, username: newUsername });
+});
+
 // list items for a user
 app.get('/api/users/:username/items', async (req, res) => {
   const username = normalizeUsername(req.params.username);

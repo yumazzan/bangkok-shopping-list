@@ -48,24 +48,105 @@
     text-align:left;
   }
   .userbtn:hover{ border-color:var(--ink); background:#fafafa; }
+  .status{ font-size:12.5px; color:var(--sub); padding:8px 0; }
+
+  .newuser{ margin-top:28px; padding-top:20px; border-top:1px solid var(--line); }
+  .newuser p{ font-size:12.5px; color:var(--sub); margin:0 0 10px; }
+  .newuser form{ display:flex; gap:8px; }
+  .newuser input[type="text"]{
+    flex:1;
+    padding:11px 12px;
+    border-radius:9px;
+    border:1.5px solid var(--line);
+    font-size:14px;
+    font-family:inherit;
+    outline:none;
+    min-width:0;
+  }
+  .newuser input[type="text"]:focus{ border-color:var(--ink); }
+  .newuser button{
+    padding:11px 16px;
+    border-radius:9px;
+    border:none;
+    background:var(--ink);
+    color:#fff;
+    font-size:14px;
+    font-weight:700;
+    cursor:pointer;
+    font-family:inherit;
+    white-space:nowrap;
+  }
+  .error{ color:#e0503a; font-size:12px; min-height:16px; margin-top:6px; text-align:left; }
 </style>
 </head>
 <body>
   <div class="card">
     <h1>쇼핑리스트</h1>
-    <div class="userlist">
-      <button class="userbtn" data-user="시니">🛍️ 방콕 쇼핑리스트 - 시니</button>
-      <button class="userbtn" data-user="지수">🛍️ 방콕 쇼핑리스트 - 지수</button>
+    <div class="userlist" id="userlist">
+      <div class="status" id="status">불러오는 중...</div>
+    </div>
+
+    <div class="newuser">
+      <p>새 이름으로 시작하기</p>
+      <form id="newUserForm">
+        <input type="text" id="newUserInput" placeholder="이름 또는 닉네임" maxlength="40" autocomplete="off">
+        <button type="submit">만들기</button>
+      </form>
+      <div class="error" id="newUserErr"></div>
     </div>
   </div>
 
+<script src="config.js"></script>
 <script>
-document.querySelectorAll('.userbtn').forEach(function(btn){
-  btn.addEventListener('click', function(){
-    var name = btn.dataset.user;
-    window.location.href = 'list.html?user=' + encodeURIComponent(name);
+function apiUrl(path) {
+  return window.API_BASE.replace(/\/$/, '') + path;
+}
+
+function goToUser(name) {
+  window.location.href = 'list.html?user=' + encodeURIComponent(name);
+}
+
+function renderButtons(usernames) {
+  const list = document.getElementById('userlist');
+  list.innerHTML = '';
+  if (!usernames.length) {
+    const p = document.createElement('div');
+    p.className = 'status';
+    p.textContent = '아직 만들어진 목록이 없어요. 아래에서 새로 시작해보세요.';
+    list.appendChild(p);
+    return;
+  }
+  usernames.forEach((name) => {
+    const btn = document.createElement('button');
+    btn.className = 'userbtn';
+    btn.textContent = `🛍️ 방콕 쇼핑리스트 - ${name}`;
+    btn.onclick = () => goToUser(name);
+    list.appendChild(btn);
   });
+}
+
+async function loadUsers() {
+  try {
+    const res = await fetch(apiUrl('/api/users'));
+    if (!res.ok) throw new Error('failed');
+    const usernames = await res.json();
+    renderButtons(usernames);
+  } catch (e) {
+    document.getElementById('status').textContent = '목록을 불러오지 못했어요 (서버가 깨어나는 중일 수 있어요). 아래에서 이름으로 시작해도 돼요.';
+  }
+}
+
+document.getElementById('newUserForm').addEventListener('submit', (e) => {
+  e.preventDefault();
+  const input = document.getElementById('newUserInput');
+  const err = document.getElementById('newUserErr');
+  const name = input.value.trim();
+  if (!name) { err.textContent = '이름을 입력해줘.'; return; }
+  if (name.length > 40) { err.textContent = '이름이 너무 길어요.'; return; }
+  goToUser(name);
 });
+
+loadUsers();
 </script>
 </body>
 </html>
