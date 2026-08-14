@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>방콕 쇼핑리스트</title>
+<title>쇼핑리스트</title>
 <style>
   :root{
     --ink:#161616;
@@ -31,66 +31,40 @@
   .card h1{
     font-size:24px;
     font-weight:800;
-    margin:0 0 8px;
+    margin:0 0 28px;
     letter-spacing:-0.3px;
   }
-  .card p{
-    font-size:13.5px;
-    color:var(--sub);
-    margin:0 0 28px;
-    line-height:1.5;
-  }
-  form{ display:flex; flex-direction:column; gap:10px; }
-  input[type="text"]{
-    padding:13px 14px;
+  .userlist{ display:flex; flex-direction:column; gap:10px; }
+  .userbtn{
+    padding:16px 18px;
     border-radius:10px;
     border:1.5px solid var(--line);
-    font-size:15px;
-    font-family:inherit;
-    outline:none;
-  }
-  input[type="text"]:focus{ border-color:var(--ink); }
-  button{
-    padding:13px 14px;
-    border-radius:10px;
-    border:none;
-    background:var(--ink);
-    color:#fff;
+    background:#fff;
+    color:var(--ink);
     font-size:15px;
     font-weight:700;
-    cursor:pointer;
     font-family:inherit;
+    cursor:pointer;
+    text-align:left;
   }
-  button:hover{ filter:brightness(1.1); }
-  .error{ color:#e0503a; font-size:12.5px; min-height:16px; margin-top:2px; }
+  .userbtn:hover{ border-color:var(--ink); background:#fafafa; }
 </style>
 </head>
 <body>
   <div class="card">
-    <h1>🛍️ 방콕 쇼핑리스트</h1>
-    <p>이름(닉네임)을 입력하면 나만의 쇼핑리스트 페이지로 이동해요.<br>같은 이름으로 다시 들어오면 이전에 추가한 내용이 그대로 보여요.</p>
-    <form id="enterForm">
-      <input type="text" id="username" placeholder="이름 또는 닉네임" maxlength="40" autocomplete="off" autofocus>
-      <div class="error" id="err"></div>
-      <button type="submit">내 쇼핑리스트 열기</button>
-    </form>
+    <h1>쇼핑리스트</h1>
+    <div class="userlist">
+      <button class="userbtn" data-user="시니">🛍️ 방콕 쇼핑리스트 - 시니</button>
+      <button class="userbtn" data-user="지수">🛍️ 방콕 쇼핑리스트 - 지수</button>
+    </div>
   </div>
 
 <script>
-document.getElementById('enterForm').addEventListener('submit', function(e){
-  e.preventDefault();
-  const input = document.getElementById('username');
-  const err = document.getElementById('err');
-  const name = input.value.trim();
-  if(!name){
-    err.textContent = '이름을 입력해줘.';
-    return;
-  }
-  if(name.length > 40){
-    err.textContent = '이름이 너무 길어요.';
-    return;
-  }
-  window.location.href = 'list.html?user=' + encodeURIComponent(name);
+document.querySelectorAll('.userbtn').forEach(function(btn){
+  btn.addEventListener('click', function(){
+    var name = btn.dataset.user;
+    window.location.href = 'list.html?user=' + encodeURIComponent(name);
+  });
 });
 </script>
 </body>
