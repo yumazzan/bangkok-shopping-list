@@ -436,15 +436,17 @@ document.getElementById('cropConfirmBtn').onclick = () => {
 document.getElementById('cropCancelBtn').onclick = () => finishCropper(null);
 
 async function addLightboxPhoto(input) {
-  const file = input.files[0];
-  if (!file) return;
+  const files = Array.from(input.files || []);
+  if (!files.length) return;
   input.value = '';
-  const dataUrl = await openCropper(file);
-  if (!dataUrl) return;
-  if (!lbWorkingImg) {
-    lbWorkingImg = dataUrl;
-  } else {
-    lbWorkingImages.push(dataUrl);
+  for (const file of files) {
+    const dataUrl = await openCropper(file);
+    if (!dataUrl) continue;
+    if (!lbWorkingImg) {
+      lbWorkingImg = dataUrl;
+    } else {
+      lbWorkingImages.push(dataUrl);
+    }
   }
   lbSlide = currentGallery().length - 1;
   renderLightbox();
@@ -600,7 +602,7 @@ function renderLightbox() {
         <label>사진</label>
         <div class="lightbox-thumbs">
           ${thumbs}
-          <label class="addphoto">＋<input type="file" accept="image/*" style="display:none;" onchange="addLightboxPhoto(this)"></label>
+          <label class="addphoto">＋<input type="file" accept="image/*" multiple style="display:none;" onchange="addLightboxPhoto(this)"></label>
         </div>
         <label>매장</label>
         <select id="lb-store" onchange="onLbStoreChange(this)">${storeOptions}</select>
@@ -632,6 +634,24 @@ document.addEventListener('keydown', (e) => {
   if (e.key === 'ArrowLeft') slideBy(-1);
   if (e.key === 'ArrowRight') slideBy(1);
 });
+
+// swipe between photos in the lightbox media area
+let lbSwipe = null;
+const lightboxInnerEl = document.getElementById('lightboxInner');
+lightboxInnerEl.addEventListener('pointerdown', (e) => {
+  if (!e.target.closest('.lightbox-media')) return;
+  lbSwipe = { x: e.clientX, y: e.clientY };
+});
+lightboxInnerEl.addEventListener('pointerup', (e) => {
+  if (!lbSwipe) return;
+  const dx = e.clientX - lbSwipe.x;
+  const dy = e.clientY - lbSwipe.y;
+  lbSwipe = null;
+  if (Math.abs(dx) > 40 && Math.abs(dx) > Math.abs(dy)) {
+    slideBy(dx < 0 ? 1 : -1);
+  }
+});
+lightboxInnerEl.addEventListener('pointercancel', () => { lbSwipe = null; });
 
 document.getElementById('editToggle').onclick = () => {
   editMode = !editMode;
