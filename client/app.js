@@ -13,7 +13,7 @@ if (!username) {
   window.location.href = 'index.html';
 }
 document.getElementById('usernameText').textContent = username;
-document.getElementById('renameBtn').onclick = renameUser;
+document.getElementById('usernameBar').onclick = renameUser;
 
 let items = [];
 let currentTab = 'all';
@@ -41,7 +41,7 @@ function showToast(msg) {
 
 function starsText(n) {
   const filled = Math.max(0, Math.min(3, Number(n) || 0));
-  return '★'.repeat(filled) + '☆'.repeat(3 - filled);
+  return '★'.repeat(filled);
 }
 
 function galleryOf(item) {
@@ -104,8 +104,10 @@ function viewCardHTML(item) {
     </div>` : ''}
     <div class="overlay">
       <div class="name">${escapeHTML(item.name)}</div>
-      <div class="rating">${starsText(item.want_rating)}</div>
-      <div class="price">${escapeHTML(item.price)}</div>
+      <div class="price-row">
+        <div class="price">${escapeHTML(item.price)}</div>
+        ${item.want_rating > 0 ? `<div class="rating">${starsText(item.want_rating)}</div>` : ''}
+      </div>
       <div class="note">${escapeHTML(item.note)}</div>
     </div>
   `;
@@ -334,8 +336,10 @@ function renderLightbox() {
       ${mediaHTML}
       <div class="lightbox-info">
         <div class="name">${escapeHTML(lbItem.name)}</div>
-        <div class="rating">${starsText(lbItem.want_rating)}</div>
-        <div class="price">${escapeHTML(lbItem.price)}</div>
+        <div class="price-row">
+          <div class="price">${escapeHTML(lbItem.price)}</div>
+          ${lbItem.want_rating > 0 ? `<div class="rating">${starsText(lbItem.want_rating)}</div>` : ''}
+        </div>
         <div class="note">${escapeHTML(lbItem.note)}</div>
         ${editMode ? `<div class="lightbox-actions">
           <button class="btn primary" onclick="openLightboxForEdit('${lbItem.id}')">수정</button>

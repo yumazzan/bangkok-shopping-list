@@ -23,14 +23,17 @@ body{
   -webkit-font-smoothing:antialiased;
 }
 
-.title-row{ display:flex; align-items:center; gap:10px; flex-wrap:wrap; margin-bottom:4px; }
+.title-row{ display:flex; align-items:center; gap:10px; flex-wrap:wrap; margin-bottom:10px; }
 .title-row h1{ font-size:22px; font-weight:800; margin:0; letter-spacing:-0.3px; flex:1; min-width:0; }
-.title-row h1 .renamebtn{
-  background:none; border:none; cursor:pointer; font-size:14px; vertical-align:middle;
-  margin-left:2px; opacity:0.55; padding:2px;
-}
-.title-row h1 .renamebtn:hover{ opacity:1; }
 .title-icons{ display:flex; gap:8px; }
+.usernamebar{
+  display:inline-flex; align-items:center; gap:6px;
+  margin:0 0 14px; padding:7px 14px; border-radius:9px;
+  border:1.5px solid var(--line); background:#fff; cursor:pointer;
+  font-family:inherit; font-size:14px; font-weight:700; color:var(--ink);
+}
+.usernamebar:hover{ border-color:var(--ink); background:#fafafa; }
+.usernamebar .editicon{ font-size:12px; opacity:0.55; }
 .subtitle{ font-size:12.5px; color:var(--sub); margin:0 0 18px; }
 .subtitle a{ color:var(--sub); }
 .icon-toggle{
@@ -89,8 +92,9 @@ body{
 }
 .overlay .name{ font-size:19px; font-weight:800; line-height:1.28; margin:0 0 6px; letter-spacing:-0.3px;
   display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden; }
-.overlay .price{ font-size:13px; font-weight:500; color:#FFFD97; margin:0 0 4px; letter-spacing:-0.1px; }
-.overlay .rating{ font-size:12px; letter-spacing:2px; color:#FFD34D; margin:0 0 4px; }
+.overlay .price-row{ display:flex; align-items:baseline; justify-content:space-between; gap:8px; margin:0 0 4px; }
+.overlay .price{ font-size:13px; font-weight:500; color:#FFFD97; letter-spacing:-0.1px; }
+.overlay .rating{ font-size:12px; letter-spacing:2px; color:#FFFD97; }
 .overlay .note{ font-size:11.5px; font-weight:500; color:rgba(255,255,255,0.78); line-height:1.5;
   display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden; }
 .card.view{ cursor:zoom-in; }
@@ -155,8 +159,9 @@ body{
 .slide-dots span.active{ background:#fff; }
 .lightbox-info{ padding:16px; }
 .lightbox-info .name{ font-size:18px; font-weight:800; margin:0 0 8px; }
-.lightbox-info .rating{ font-size:14px; letter-spacing:2px; color:#caa000; margin:0 0 8px; }
-.lightbox-info .price{ font-size:14px; font-weight:600; color:#b8860b; margin:0 0 8px; }
+.lightbox-info .price-row{ display:flex; align-items:baseline; justify-content:space-between; gap:8px; margin:0 0 8px; }
+.lightbox-info .price{ font-size:14px; font-weight:600; color:#b8860b; }
+.lightbox-info .rating{ font-size:14px; letter-spacing:2px; color:#b8860b; }
 .lightbox-info .note{ font-size:13px; color:var(--sub); line-height:1.6; }
 .lightbox-actions{ display:flex; gap:8px; margin-top:14px; }
 .lightbox-thumbs{ display:flex; gap:6px; flex-wrap:wrap; margin-top:6px; }
@@ -183,11 +188,14 @@ body{
 <body>
 
 <div class="title-row">
-  <h1>🛍️ 방콕 쇼핑리스트 / <span id="usernameText"></span><button class="renamebtn" id="renameBtn" title="이름 변경">✎</button></h1>
+  <h1>🛍️ 방콕 쇼핑리스트</h1>
   <div class="title-icons">
     <button class="icon-toggle" id="editToggle" title="편집 모드">✏️</button>
   </div>
 </div>
+<button class="usernamebar" id="usernameBar" title="이름 변경">
+  <span id="usernameText"></span><span class="editicon">✎</span>
+</button>
 <p class="subtitle"><a href="index.html">다른 이름으로 열기</a></p>
 
 <div class="toolbar">
