@@ -110,12 +110,9 @@ function openCloneDialog() {
   overlay.innerHTML = `
     <div class="cloneBox" onclick="event.stopPropagation()">
       <h2>다른 목록에서 가져오기</h2>
-      <p class="cloneHelp">사용자 이름으로 목록을 불러온 뒤 복제할 카드를 선택해줘. 원본 목록은 변경되지 않아.</p>
-      <div class="cloneSearch">
-        <input type="text" id="cloneUsername" maxlength="40" placeholder="사용자 이름">
-        <button class="btn primary" id="cloneLoadBtn">불러오기</button>
-      </div>
-      <div class="cloneStatus" id="cloneStatus"></div>
+      <p class="cloneHelp">사용자를 누른 뒤 복제할 카드를 선택해줘. 원본 목록은 변경되지 않아.</p>
+      <div class="cloneStatus" id="cloneStatus">사용자 목록을 불러오는 중...</div>
+      <div class="cloneUsers" id="cloneUsers"></div>
       <div class="cloneTools" id="cloneTools">
         <label><input type="checkbox" id="cloneSelectAll"> 전체 선택</label>
         <span id="cloneCount"></span>
@@ -130,17 +127,12 @@ function openCloneDialog() {
   document.body.appendChild(overlay);
   overlay.onclick = closeCloneDialog;
   document.getElementById('cloneCancelBtn').onclick = closeCloneDialog;
-  document.getElementById('cloneLoadBtn').onclick = loadCloneSource;
   document.getElementById('cloneConfirmBtn').onclick = cloneSelectedCards;
   document.getElementById('cloneSelectAll').onchange = (e) => {
     document.querySelectorAll('.cloneCheck').forEach((box) => { box.checked = e.target.checked; });
     updateCloneSelection();
   };
-  document.getElementById('cloneUsername').addEventListener('keydown', (e) => {
-    if (e.key === 'Enter') loadCloneSource();
-    if (e.key === 'Escape') closeCloneDialog();
-  });
-  document.getElementById('cloneUsername').focus();
+  loadCloneUsers();
 }
 
 function closeCloneDialog() {
@@ -148,13 +140,36 @@ function closeCloneDialog() {
   cloneSourceItems = [];
 }
 
-async function loadCloneSource() {
-  const sourceUsername = document.getElementById('cloneUsername').value.trim();
+async function loadCloneUsers() {
+  const status = document.getElementById('cloneStatus');
+  const usersEl = document.getElementById('cloneUsers');
+  try {
+    const res = await fetch(apiUrl('/api/users'));
+    if (!res.ok) throw new Error('load failed');
+    const users = (await res.json()).filter((name) => name !== username);
+    if (!users.length) {
+      status.textContent = '가져올 수 있는 다른 사용자가 아직 없어요.';
+      return;
+    }
+    status.textContent = '가져올 사용자를 선택해줘.';
+    usersEl.innerHTML = users.map((name, index) =>
+      `<button type="button" class="cloneUser" data-index="${index}">${escapeHTML(name)}</button>`
+    ).join('');
+    usersEl.querySelectorAll('.cloneUser').forEach((button) => {
+      button.onclick = () => loadCloneSource(users[Number(button.dataset.index)], button);
+    });
+  } catch (e) {
+    status.textContent = '사용자 목록을 불러오지 못했어. 잠시 후 다시 시도해줘.';
+  }
+}
+
+async function loadCloneSource(sourceUsername, activeButton) {
   const status = document.getElementById('cloneStatus');
   const list = document.getElementById('cloneList');
   const tools = document.getElementById('cloneTools');
-  if (!sourceUsername) { status.textContent = '사용자 이름을 입력해줘.'; return; }
-  if (sourceUsername === username) { status.textContent = '현재 목록이 아닌 다른 사용자 이름을 입력해줘.'; return; }
+
+  document.querySelectorAll('.cloneUser').forEach((button) => button.classList.remove('active'));
+  activeButton?.classList.add('active');
 
   status.textContent = '목록을 불러오는 중...';
   list.innerHTML = '';
