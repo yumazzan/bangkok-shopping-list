@@ -481,6 +481,7 @@ document.getElementById('cropCancelBtn').onclick = () => finishCropper(null);
 async function addLightboxPhoto(input) {
   const files = Array.from(input.files || []);
   if (!files.length) return;
+  preserveLightboxFormValues();
   input.value = '';
   for (const file of files) {
     const dataUrl = await openCropper(file);
@@ -493,6 +494,31 @@ async function addLightboxPhoto(input) {
   }
   lbSlide = currentGallery().length - 1;
   renderLightbox();
+}
+
+function preserveLightboxFormValues() {
+  if (!lbEditing || !lbItem) return;
+
+  const storeSelect = document.getElementById('lb-store');
+  const customStore = document.getElementById('lb-store-new');
+  const selectedStore = storeSelect?.value;
+
+  if (selectedStore === '__new__') {
+    const customValue = customStore?.value.trim();
+    if (customValue) lbItem.store = customValue;
+  } else if (selectedStore) {
+    lbItem.store = selectedStore;
+  }
+
+  const name = document.getElementById('lb-name');
+  const price = document.getElementById('lb-price');
+  const note = document.getElementById('lb-note');
+  const rating = document.getElementById('lb-rating');
+
+  if (name) lbItem.name = name.value;
+  if (price) lbItem.price = price.value;
+  if (note) lbItem.note = note.value;
+  if (rating) lbItem.want_rating = Number(rating.value) || 0;
 }
 
 function removeLightboxPhoto(index) {
