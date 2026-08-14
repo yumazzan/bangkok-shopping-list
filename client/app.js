@@ -44,6 +44,16 @@ let currentTab = 'all';
 let editMode = false;
 let renamingInline = false;
 
+const SINI_RECOMMENDED_ITEMS = [
+  { store: 'cvs', name: "G'nite 카모마일 검미 (수면 보조)", price: '약 40바트 (1포 4개입)', note: '블랙커런트·카모마일 맛, 기존 포도맛과 다른 라인' },
+  { store: 'cvs', name: '텝타이 허브 치약 (농축 스피어민트)', price: '약 30~40바트 (추정, 70g)', note: '허브 향이 강한 태국 국민 치약' },
+  { store: 'watsons', name: '비오레 UV 바디 톤업 세럼 (Lilac Luster SPF50+)', price: '325~329바트 (130ml)', note: '자외선 차단 + 톤업, 산뜻한 세럼 타입' },
+  { store: 'bigc', name: 'BROM 카카오닙 다크초콜릿 (무설탕)', price: '약 89~120바트 (추정, 35g)', note: '몽크프룻으로 단맛, 위스키 안주로 인기' },
+  { store: 'watsons', name: '버노바 젤 플러스 (알로에+센텔라)', price: '약 90~130바트 (추정, 70g)', note: '화상·자극 진정 쿨링젤, 피부 흡수력이 좋다는 후기' },
+  { store: 'watsons', name: '바세린 헬시브라이트 선크림 세럼 (SPF50+ Extra Cooling)', price: '169바트 (300ml, 세일가)', note: '얼굴엔 밀린다는 후기, 바디용으로 추천' },
+  { store: 'cvs', name: 'bio Sachmart 슈퍼 트리트먼트 크림 (블루 파우치)', price: '약 10~15바트 (1포 기준, 추정)', note: '파란색 파우치의 기적이라 불리는 헤어트리트먼트' },
+];
+
 // lightbox state
 let lbItem = null;        // the item being viewed/edited (a live items[] entry, or a draft for a new item)
 let lbIsNew = false;
@@ -97,11 +107,44 @@ async function loadItems() {
     const res = await fetch(apiUrl(`/api/users/${encodeURIComponent(username)}/items`));
     if (!res.ok) throw new Error('load failed');
     items = await res.json();
+    if (username === '시니' && !loadItems._siniUpdatesApplied) {
+      loadItems._siniUpdatesApplied = true;
+      const changed = await applySiniUpdates();
+      if (changed) return loadItems();
+    }
   } catch (e) {
     showToast('불러오기에 실패했어. 서버가 깨어나는 중일 수 있어 (최대 1분).');
     items = [];
   }
   render();
+}
+
+async function applySiniUpdates() {
+  let changed = false;
+  const existingNames = new Set(items.map((item) => item.name));
+
+  for (const item of SINI_RECOMMENDED_ITEMS) {
+    if (existingNames.has(item.name)) continue;
+    const res = await fetch(apiUrl(`/api/users/${encodeURIComponent(username)}/items`), {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ ...item, img: '', images: [], want_rating: 0 }),
+    });
+    if (res.ok) changed = true;
+  }
+
+  const sasiLip = items.find((item) => item.name && item.name.includes('SASI') && item.name.includes('립밤'));
+  if (sasiLip && sasiLip.price !== '44바트 (회원가, 매대 확인)') {
+    const res = await fetch(apiUrl(`/api/users/${encodeURIComponent(username)}/items/${sasiLip.id}`), {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ price: '44바트 (회원가, 매대 확인)' }),
+    });
+    if (res.ok) changed = true;
+  }
+
+  if (changed) showToast('추천 상품과 가격 업데이트를 반영했어.');
+  return changed;
 }
 
 function counts() {
