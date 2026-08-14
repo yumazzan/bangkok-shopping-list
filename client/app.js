@@ -43,6 +43,7 @@ let items = [];
 let currentTab = 'all';
 let editMode = false;
 let renamingInline = false;
+let cloneSourceItems = [];
 
 const SINI_RECOMMENDED_ITEMS = [
   { store: 'cvs', name: "G'nite 카모마일 검미 (수면 보조)", price: '약 40바트 (1포 4개입)', note: '블랙커런트·카모마일 맛, 기존 포도맛과 다른 라인' },
@@ -100,6 +101,137 @@ function customConfirm(message) {
     overlay.querySelector('#confirmCancel').onclick = () => { overlay.remove(); resolve(false); };
     overlay.querySelector('#confirmOk').onclick = () => { overlay.remove(); resolve(true); };
   });
+}
+
+function openCloneDialog() {
+  const overlay = document.createElement('div');
+  overlay.className = 'cloneOverlay';
+  overlay.id = 'cloneOverlay';
+  overlay.innerHTML = `
+    <div class="cloneBox" onclick="event.stopPropagation()">
+      <h2>다른 목록에서 가져오기</h2>
+      <p class="cloneHelp">사용자 이름으로 목록을 불러온 뒤 복제할 카드를 선택해줘. 원본 목록은 변경되지 않아.</p>
+      <div class="cloneSearch">
+        <input type="text" id="cloneUsername" maxlength="40" placeholder="사용자 이름">
+        <button class="btn primary" id="cloneLoadBtn">불러오기</button>
+      </div>
+      <div class="cloneStatus" id="cloneStatus"></div>
+      <div class="cloneTools" id="cloneTools">
+        <label><input type="checkbox" id="cloneSelectAll"> 전체 선택</label>
+        <span id="cloneCount"></span>
+      </div>
+      <div class="cloneList" id="cloneList"></div>
+      <div class="cloneBtns">
+        <button class="btn" id="cloneCancelBtn">취소</button>
+        <button class="btn primary" id="cloneConfirmBtn" disabled>선택 카드 가져오기</button>
+      </div>
+    </div>
+  `;
+  document.body.appendChild(overlay);
+  overlay.onclick = closeCloneDialog;
+  document.getElementById('cloneCancelBtn').onclick = closeCloneDialog;
+  document.getElementById('cloneLoadBtn').onclick = loadCloneSource;
+  document.getElementById('cloneConfirmBtn').onclick = cloneSelectedCards;
+  document.getElementById('cloneSelectAll').onchange = (e) => {
+    document.querySelectorAll('.cloneCheck').forEach((box) => { box.checked = e.target.checked; });
+    updateCloneSelection();
+  };
+  document.getElementById('cloneUsername').addEventListener('keydown', (e) => {
+    if (e.key === 'Enter') loadCloneSource();
+    if (e.key === 'Escape') closeCloneDialog();
+  });
+  document.getElementById('cloneUsername').focus();
+}
+
+function closeCloneDialog() {
+  document.getElementById('cloneOverlay')?.remove();
+  cloneSourceItems = [];
+}
+
+async function loadCloneSource() {
+  const sourceUsername = document.getElementById('cloneUsername').value.trim();
+  const status = document.getElementById('cloneStatus');
+  const list = document.getElementById('cloneList');
+  const tools = document.getElementById('cloneTools');
+  if (!sourceUsername) { status.textContent = '사용자 이름을 입력해줘.'; return; }
+  if (sourceUsername === username) { status.textContent = '현재 목록이 아닌 다른 사용자 이름을 입력해줘.'; return; }
+
+  status.textContent = '목록을 불러오는 중...';
+  list.innerHTML = '';
+  tools.style.display = 'none';
+  document.getElementById('cloneConfirmBtn').disabled = true;
+
+  try {
+    const res = await fetch(apiUrl(`/api/users/${encodeURIComponent(sourceUsername)}/items`));
+    if (!res.ok) throw new Error('load failed');
+    cloneSourceItems = await res.json();
+    if (!cloneSourceItems.length) {
+      status.textContent = '가져올 카드가 없는 사용자예요.';
+      return;
+    }
+    status.textContent = `${sourceUsername}님의 카드`;
+    tools.style.display = 'flex';
+    document.getElementById('cloneSelectAll').checked = false;
+    list.innerHTML = cloneSourceItems.map((item, index) => `
+      <label class="cloneItem">
+        <input class="cloneCheck" type="checkbox" value="${index}" onchange="updateCloneSelection()">
+        <span class="cloneItemText">
+          <span class="cloneItemName">${escapeHTML(item.name)}</span>
+          <span class="cloneItemMeta">${escapeHTML(metaFor(item.store).label)} · ${escapeHTML(item.price || '가격 미정')}</span>
+        </span>
+      </label>
+    `).join('');
+    updateCloneSelection();
+  } catch (e) {
+    cloneSourceItems = [];
+    status.textContent = '목록을 불러오지 못했어. 잠시 후 다시 시도해줘.';
+  }
+}
+
+function updateCloneSelection() {
+  const checked = document.querySelectorAll('.cloneCheck:checked').length;
+  const total = document.querySelectorAll('.cloneCheck').length;
+  document.getElementById('cloneCount').textContent = `${checked}/${total}개 선택`;
+  document.getElementById('cloneConfirmBtn').disabled = checked === 0;
+  document.getElementById('cloneSelectAll').checked = total > 0 && checked === total;
+}
+
+async function cloneSelectedCards() {
+  const selected = [...document.querySelectorAll('.cloneCheck:checked')]
+    .map((box) => cloneSourceItems[Number(box.value)])
+    .filter(Boolean);
+  const existingKeys = new Set(items.map((item) => `${item.store}\u0000${item.name}`));
+  const toCopy = selected.filter((item) => !existingKeys.has(`${item.store}\u0000${item.name}`));
+  const skipped = selected.length - toCopy.length;
+  const button = document.getElementById('cloneConfirmBtn');
+  button.disabled = true;
+  button.textContent = '가져오는 중...';
+
+  let copied = 0;
+  for (const item of toCopy) {
+    const body = {
+      store: item.store,
+      name: item.name,
+      price: item.price || '',
+      note: item.note || '',
+      img: item.img || '',
+      images: item.images || [],
+      want_rating: item.want_rating || 0,
+    };
+    try {
+      const res = await fetch(apiUrl(`/api/users/${encodeURIComponent(username)}/items`), {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(body),
+      });
+      if (res.ok) copied += 1;
+    } catch (e) { /* continue with remaining cards */ }
+  }
+
+  closeCloneDialog();
+  await loadItems();
+  const skippedText = skipped ? `, 중복 ${skipped}개 제외` : '';
+  showToast(`${copied}개 카드를 가져왔어${skippedText}.`);
 }
 
 async function loadItems() {
@@ -729,6 +861,7 @@ document.getElementById('editToggle').onclick = () => {
   render();
 };
 document.getElementById('addBtn').onclick = openLightboxForNew;
+document.getElementById('importCardsBtn').onclick = openCloneDialog;
 
 renderUsernameBar();
 loadItems();
