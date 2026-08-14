@@ -8,6 +8,8 @@ create table if not exists shopping_items (
   price text default '',
   note text default '',
   img text default '',
+  images text[] not null default '{}',
+  want_rating smallint not null default 0,
   created_at timestamptz not null default now()
 );
 

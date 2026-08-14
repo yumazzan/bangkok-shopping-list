@@ -12,23 +12,20 @@ const username = (params.get('user') || '').trim();
 if (!username) {
   window.location.href = 'index.html';
 }
-const userLabelEl = document.getElementById('userLabel');
-userLabelEl.textContent = username + '님의 목록  ·  ';
-const backLink = document.createElement('a');
-backLink.href = 'index.html';
-backLink.textContent = '다른 이름으로 열기';
-userLabelEl.appendChild(backLink);
-userLabelEl.appendChild(document.createTextNode('  ·  '));
-const renameBtn = document.createElement('button');
-renameBtn.className = 'linklike';
-renameBtn.textContent = '이름 변경';
-renameBtn.onclick = renameUser;
-userLabelEl.appendChild(renameBtn);
+document.getElementById('usernameText').textContent = username;
+document.getElementById('renameBtn').onclick = renameUser;
 
 let items = [];
 let currentTab = 'all';
 let editMode = false;
-let editingId = null;
+
+// lightbox state
+let lbItem = null;        // the item being viewed/edited (a live items[] entry, or a draft for a new item)
+let lbIsNew = false;
+let lbEditing = false;
+let lbSlide = 0;
+let lbWorkingImg = null;      // staged cover image while editing
+let lbWorkingImages = null;   // staged extra-photo array while editing
 
 function apiUrl(path) {
   return window.API_BASE.replace(/\/$/, '') + path;
@@ -40,6 +37,15 @@ function showToast(msg) {
   t.classList.add('show');
   clearTimeout(showToast._h);
   showToast._h = setTimeout(() => t.classList.remove('show'), 2200);
+}
+
+function starsText(n) {
+  const filled = Math.max(0, Math.min(3, Number(n) || 0));
+  return '★'.repeat(filled) + '☆'.repeat(3 - filled);
+}
+
+function galleryOf(item) {
+  return [item.img, ...(item.images || [])].filter(Boolean);
 }
 
 async function loadItems() {
@@ -86,49 +92,19 @@ function renderTabs() {
 function escapeHTML(s) { return (s || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;'); }
 function escapeAttr(s) { return (s || '').replace(/&/g, '&amp;').replace(/"/g, '&quot;'); }
 
-function editorCardHTML(item) {
-  const storeOptions = Object.keys(STORE_META).filter(k => k !== 'all').map(k =>
-    `<option value="${k}" ${item.store === k ? 'selected' : ''}>${STORE_META[k].label}</option>`
-  ).join('');
-  return `
-    <div class="thumb" id="thumb-${item.id}">
-      ${item.img ? `<img src="${item.img}" alt="">` : ''}
-    </div>
-    <div class="editform">
-      <div class="filepick">
-        <input type="file" accept="image/*" id="file-${item.id}">
-      </div>
-      <label>매장</label>
-      <select id="store-${item.id}">${storeOptions}</select>
-      <label>상품명</label>
-      <input type="text" id="name-${item.id}" value="${escapeAttr(item.name)}">
-      <div class="row">
-        <div>
-          <label>가격</label>
-          <input type="text" id="price-${item.id}" value="${escapeAttr(item.price)}">
-        </div>
-      </div>
-      <label>메모</label>
-      <textarea id="note-${item.id}">${escapeHTML(item.note)}</textarea>
-      <div class="formbtns">
-        <button class="btn primary" onclick="saveEdit('${item.id}')">저장</button>
-        <button class="btn" onclick="cancelEdit()">취소</button>
-      </div>
-    </div>
-  `;
-}
-
 function viewCardHTML(item) {
   const meta = STORE_META[item.store] || { label: item.store, icon: '', bg: '#eee', fg: '#333' };
+  const cover = galleryOf(item)[0] || '';
   return `
-    <img src="${item.img}" alt="">
+    <img src="${cover}" alt="">
     <span class="tag" style="background:${meta.bg}; color:${meta.fg};">${meta.icon} ${meta.label}</span>
     ${editMode ? `<div class="editbar">
-      <button class="editbtn" onclick="event.stopPropagation(); startEdit('${item.id}')" title="수정">✏️</button>
+      <button class="editbtn" onclick="event.stopPropagation(); openLightboxForEdit('${item.id}')" title="수정">✏️</button>
       <button class="editbtn" onclick="event.stopPropagation(); deleteItem('${item.id}')" title="삭제">🗑️</button>
     </div>` : ''}
     <div class="overlay">
       <div class="name">${escapeHTML(item.name)}</div>
+      <div class="rating">${starsText(item.want_rating)}</div>
       <div class="price">${escapeHTML(item.price)}</div>
       <div class="note">${escapeHTML(item.note)}</div>
     </div>
@@ -141,6 +117,8 @@ function render() {
   const emptyMsg = document.getElementById('emptyMsg');
   grid.innerHTML = '';
 
+  document.getElementById('addBtn').style.display = editMode ? 'flex' : 'none';
+
   let list = currentTab === 'all' ? items.slice() : items.filter(it => it.store === currentTab);
 
   if (list.length === 0) {
@@ -151,63 +129,11 @@ function render() {
 
   list.forEach(item => {
     const div = document.createElement('div');
-    if (item.id === editingId) {
-      div.className = 'card editing';
-      div.innerHTML = editorCardHTML(item);
-    } else {
-      div.className = 'card view';
-      div.innerHTML = viewCardHTML(item);
-      div.onclick = () => openLightbox(item.id);
-    }
+    div.className = 'card view';
+    div.innerHTML = viewCardHTML(item);
+    div.onclick = () => openLightbox(item.id);
     grid.appendChild(div);
   });
-
-  if (editingId) wireFilePicker(editingId);
-}
-
-function wireFilePicker(id) {
-  const input = document.getElementById(`file-${id}`);
-  if (!input) return;
-  input.onchange = (e) => {
-    const file = e.target.files[0];
-    if (!file) return;
-    const reader = new FileReader();
-    reader.onload = (ev) => {
-      const thumb = document.getElementById(`thumb-${id}`);
-      thumb.innerHTML = `<img src="${ev.target.result}" alt="">`;
-      thumb.dataset.img = ev.target.result;
-    };
-    reader.readAsDataURL(file);
-  };
-}
-
-function startEdit(id) { editingId = id; render(); }
-function cancelEdit() { editingId = null; render(); }
-
-async function saveEdit(id) {
-  const store = document.getElementById(`store-${id}`).value;
-  const name = document.getElementById(`name-${id}`).value.trim();
-  const price = document.getElementById(`price-${id}`).value.trim();
-  const note = document.getElementById(`note-${id}`).value.trim();
-  const thumb = document.getElementById(`thumb-${id}`);
-  const img = thumb.dataset.img;
-
-  if (!name) { showToast('상품명을 입력해줘.'); return; }
-
-  const body = { store, name, price, note };
-  if (img) body.img = img;
-  try {
-    const res = await fetch(apiUrl(`/api/users/${encodeURIComponent(username)}/items/${id}`), {
-      method: 'PUT',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(body),
-    });
-    if (!res.ok) throw new Error('save failed');
-    editingId = null;
-    await loadItems();
-  } catch (e) {
-    showToast('저장에 실패했어. 다시 시도해줘.');
-  }
 }
 
 async function deleteItem(id) {
@@ -246,30 +172,239 @@ async function renameUser() {
   }
 }
 
+// ---------- lightbox ----------
+
 function openLightbox(id) {
   const item = items.find(it => it.id === id);
   if (!item) return;
-  const meta = STORE_META[item.store] || { label: item.store, icon: '', bg: '#eee', fg: '#333' };
-  document.getElementById('lightbox-img').src = item.img;
-  document.getElementById('lightbox-name').textContent = item.name;
-  document.getElementById('lightbox-price').textContent = item.price;
-  document.getElementById('lightbox-note').textContent = item.note;
-  const tag = document.getElementById('lightbox-tag');
-  tag.textContent = `${meta.icon} ${meta.label}`;
-  tag.style.background = meta.bg;
-  tag.style.color = meta.fg;
+  lbItem = item;
+  lbIsNew = false;
+  lbEditing = false;
+  lbSlide = 0;
   document.getElementById('lightbox').classList.add('show');
+  renderLightbox();
 }
-function closeLightbox() { document.getElementById('lightbox').classList.remove('show'); }
-document.getElementById('lightbox').onclick = closeLightbox;
-document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeLightbox(); });
+
+function openLightboxForEdit(id) {
+  const item = items.find(it => it.id === id);
+  if (!item) return;
+  lbItem = item;
+  lbIsNew = false;
+  lbEditing = true;
+  lbSlide = 0;
+  lbWorkingImg = item.img || '';
+  lbWorkingImages = [...(item.images || [])];
+  document.getElementById('lightbox').classList.add('show');
+  renderLightbox();
+}
+
+function openLightboxForNew() {
+  lbItem = { id: null, store: currentTab === 'all' ? 'watsons' : currentTab, name: '', price: '', note: '', want_rating: 0, img: '', images: [] };
+  lbIsNew = true;
+  lbEditing = true;
+  lbSlide = 0;
+  lbWorkingImg = '';
+  lbWorkingImages = [];
+  document.getElementById('lightbox').classList.add('show');
+  renderLightbox();
+}
+
+function closeLightbox() {
+  document.getElementById('lightbox').classList.remove('show');
+  lbItem = null;
+  lbIsNew = false;
+  lbEditing = false;
+  lbWorkingImg = null;
+  lbWorkingImages = null;
+}
+
+function currentGallery() {
+  if (lbEditing) return [lbWorkingImg, ...(lbWorkingImages || [])].filter(Boolean);
+  return galleryOf(lbItem);
+}
+
+function slideBy(delta) {
+  const gallery = currentGallery();
+  if (gallery.length < 2) return;
+  lbSlide = (lbSlide + delta + gallery.length) % gallery.length;
+  renderLightbox();
+}
+
+function slideTo(i) {
+  lbSlide = i;
+  renderLightbox();
+}
+
+function addLightboxPhoto(input) {
+  const file = input.files[0];
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = (ev) => {
+    if (!lbWorkingImg) {
+      lbWorkingImg = ev.target.result;
+    } else {
+      lbWorkingImages.push(ev.target.result);
+    }
+    lbSlide = currentGallery().length - 1;
+    renderLightbox();
+  };
+  reader.readAsDataURL(file);
+  input.value = '';
+}
+
+function removeLightboxPhoto(index) {
+  const gallery = currentGallery();
+  if (gallery.length <= 1) { showToast('사진이 최소 1장은 있어야 해.'); return; }
+  if (index === 0) {
+    lbWorkingImg = lbWorkingImages.shift() || '';
+  } else {
+    lbWorkingImages.splice(index - 1, 1);
+  }
+  lbSlide = Math.min(lbSlide, currentGallery().length - 1);
+  renderLightbox();
+}
+
+async function saveLightbox() {
+  const store = document.getElementById('lb-store').value;
+  const name = document.getElementById('lb-name').value.trim();
+  const price = document.getElementById('lb-price').value.trim();
+  const note = document.getElementById('lb-note').value.trim();
+  const want_rating = Number(document.getElementById('lb-rating').value);
+
+  if (!name) { showToast('상품명을 입력해줘.'); return; }
+
+  const body = { store, name, price, note, want_rating, img: lbWorkingImg || '', images: lbWorkingImages || [] };
+
+  try {
+    const res = await fetch(
+      lbIsNew
+        ? apiUrl(`/api/users/${encodeURIComponent(username)}/items`)
+        : apiUrl(`/api/users/${encodeURIComponent(username)}/items/${lbItem.id}`),
+      {
+        method: lbIsNew ? 'POST' : 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(body),
+      }
+    );
+    if (!res.ok) throw new Error('save failed');
+    closeLightbox();
+    await loadItems();
+  } catch (e) {
+    showToast('저장에 실패했어. 다시 시도해줘.');
+  }
+}
+
+function cancelLightboxEdit() {
+  if (lbIsNew) { closeLightbox(); return; }
+  lbEditing = false;
+  lbSlide = 0;
+  lbWorkingImg = null;
+  lbWorkingImages = null;
+  renderLightbox();
+}
+
+function deleteFromLightbox() {
+  if (!lbItem || lbIsNew) return;
+  const id = lbItem.id;
+  closeLightbox();
+  deleteItem(id);
+}
+
+function renderLightbox() {
+  const el = document.getElementById('lightboxInner');
+  if (!lbItem) { el.innerHTML = ''; return; }
+
+  const gallery = currentGallery();
+  const slide = Math.min(lbSlide, Math.max(0, gallery.length - 1));
+  const meta = STORE_META[lbItem.store] || { label: lbItem.store, icon: '', bg: '#eee', fg: '#333' };
+
+  const mediaHTML = `
+    <div class="lightbox-media">
+      ${gallery.length > 1 ? `<button class="slide-nav prev" onclick="slideBy(-1)">‹</button>` : ''}
+      <img src="${gallery[slide] || ''}" alt="">
+      ${gallery.length > 1 ? `<button class="slide-nav next" onclick="slideBy(1)">›</button>` : ''}
+      ${!lbEditing ? `<span class="lightbox-tag" style="background:${meta.bg}; color:${meta.fg};">${meta.icon} ${meta.label}</span>` : ''}
+      ${gallery.length > 1 ? `<div class="slide-dots">${gallery.map((_, i) => `<span class="${i === slide ? 'active' : ''}"></span>`).join('')}</div>` : ''}
+    </div>
+  `;
+
+  if (!lbEditing) {
+    el.innerHTML = `
+      <button class="lightbox-close" onclick="closeLightbox()">✕</button>
+      ${mediaHTML}
+      <div class="lightbox-info">
+        <div class="name">${escapeHTML(lbItem.name)}</div>
+        <div class="rating">${starsText(lbItem.want_rating)}</div>
+        <div class="price">${escapeHTML(lbItem.price)}</div>
+        <div class="note">${escapeHTML(lbItem.note)}</div>
+        ${editMode ? `<div class="lightbox-actions">
+          <button class="btn primary" onclick="openLightboxForEdit('${lbItem.id}')">수정</button>
+          <button class="btn danger" onclick="deleteFromLightbox()">삭제</button>
+        </div>` : ''}
+      </div>
+    `;
+    return;
+  }
+
+  const storeOptions = Object.keys(STORE_META).filter(k => k !== 'all').map(k =>
+    `<option value="${k}" ${lbItem.store === k ? 'selected' : ''}>${STORE_META[k].label}</option>`
+  ).join('');
+  const ratingOptions = [0, 1, 2, 3].map((n) =>
+    `<option value="${n}" ${Number(lbItem.want_rating || 0) === n ? 'selected' : ''}>${n === 0 ? '☆☆☆ (미지정)' : starsText(n)}</option>`
+  ).join('');
+  const thumbs = gallery.map((src, i) => `
+    <div class="thumbwrap">
+      <img src="${src}" alt="">
+      <button class="rm" onclick="removeLightboxPhoto(${i})" title="삭제">✕</button>
+    </div>
+  `).join('');
+
+  el.innerHTML = `
+    <button class="lightbox-close" onclick="${lbIsNew ? 'closeLightbox()' : 'cancelLightboxEdit()'}">✕</button>
+    ${mediaHTML}
+    <div class="lightbox-info">
+      <div class="editform">
+        <label>사진</label>
+        <div class="lightbox-thumbs">
+          ${thumbs}
+          <label class="addphoto">＋<input type="file" accept="image/*" style="display:none;" onchange="addLightboxPhoto(this)"></label>
+        </div>
+        <label>매장</label>
+        <select id="lb-store">${storeOptions}</select>
+        <label>상품명</label>
+        <input type="text" id="lb-name" value="${escapeAttr(lbItem.name)}">
+        <div class="row">
+          <div>
+            <label>가격</label>
+            <input type="text" id="lb-price" value="${escapeAttr(lbItem.price)}">
+          </div>
+        </div>
+        <label>구매욕구</label>
+        <select id="lb-rating">${ratingOptions}</select>
+        <label>메모</label>
+        <textarea id="lb-note">${escapeHTML(lbItem.note)}</textarea>
+        <div class="formbtns">
+          <button class="btn primary" onclick="saveLightbox()">저장</button>
+          <button class="btn" onclick="${lbIsNew ? 'closeLightbox()' : 'cancelLightboxEdit()'}">취소</button>
+        </div>
+      </div>
+    </div>
+  `;
+}
+
+document.addEventListener('keydown', (e) => {
+  if (!document.getElementById('lightbox').classList.contains('show')) return;
+  if (e.key === 'Escape') closeLightbox();
+  if (e.key === 'ArrowLeft') slideBy(-1);
+  if (e.key === 'ArrowRight') slideBy(1);
+});
 
 document.getElementById('editToggle').onclick = () => {
   editMode = !editMode;
   document.getElementById('editToggle').classList.toggle('active', editMode);
   document.getElementById('editToggle').textContent = editMode ? '✅' : '✏️';
-  editingId = null;
   render();
 };
+document.getElementById('addBtn').onclick = openLightboxForNew;
 
 loadItems();

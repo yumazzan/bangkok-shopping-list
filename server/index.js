@@ -74,18 +74,30 @@ app.get('/api/users/:username/items', async (req, res) => {
     .from('shopping_items')
     .select('*')
     .eq('username', username)
+    .order('want_rating', { ascending: false })
     .order('created_at', { ascending: false });
 
   if (error) return res.status(500).json({ error: error.message });
   res.json(data);
 });
 
+function clampRating(value) {
+  const n = Number(value);
+  if (!Number.isFinite(n)) return 0;
+  return Math.max(0, Math.min(3, Math.round(n)));
+}
+
+function sanitizeImages(value) {
+  if (!Array.isArray(value)) return [];
+  return value.filter((s) => typeof s === 'string' && s).slice(0, 20);
+}
+
 // add item for a user
 app.post('/api/users/:username/items', async (req, res) => {
   const username = normalizeUsername(req.params.username);
   if (!username) return res.status(400).json({ error: 'invalid username' });
 
-  const { store, name, price, note, img } = req.body || {};
+  const { store, name, price, note, img, want_rating, images } = req.body || {};
   if (!name || !String(name).trim()) {
     return res.status(400).json({ error: 'name is required' });
   }
@@ -99,6 +111,8 @@ app.post('/api/users/:username/items', async (req, res) => {
       price: price || '',
       note: note || '',
       img: img || '',
+      want_rating: clampRating(want_rating),
+      images: sanitizeImages(images),
     })
     .select()
     .single();
@@ -112,13 +126,15 @@ app.put('/api/users/:username/items/:id', async (req, res) => {
   const username = normalizeUsername(req.params.username);
   if (!username) return res.status(400).json({ error: 'invalid username' });
 
-  const { store, name, price, note, img } = req.body || {};
+  const { store, name, price, note, img, want_rating, images } = req.body || {};
   const updates = {};
   if (store !== undefined) updates.store = store;
   if (name !== undefined) updates.name = String(name).trim();
   if (price !== undefined) updates.price = price;
   if (note !== undefined) updates.note = note;
   if (img !== undefined) updates.img = img;
+  if (want_rating !== undefined) updates.want_rating = clampRating(want_rating);
+  if (images !== undefined) updates.images = sanitizeImages(images);
 
   const { data, error } = await supabase
     .from('shopping_items')
