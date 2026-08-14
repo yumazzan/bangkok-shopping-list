@@ -1,0 +1,97 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>방콕 쇼핑리스트</title>
+<style>
+  :root{
+    --ink:#161616;
+    --sub:#8b8b8b;
+    --line:#ececec;
+    --bg:#ffffff;
+  }
+  *{ box-sizing:border-box; }
+  html,body{ margin:0; padding:0; }
+  body{
+    font-family:-apple-system,BlinkMacSystemFont,'Apple SD Gothic Neo','Malgun Gothic',sans-serif;
+    background:var(--bg);
+    color:var(--ink);
+    min-height:100vh;
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    padding:24px;
+  }
+  .card{
+    width:100%;
+    max-width:360px;
+    text-align:center;
+  }
+  .card h1{
+    font-size:24px;
+    font-weight:800;
+    margin:0 0 8px;
+    letter-spacing:-0.3px;
+  }
+  .card p{
+    font-size:13.5px;
+    color:var(--sub);
+    margin:0 0 28px;
+    line-height:1.5;
+  }
+  form{ display:flex; flex-direction:column; gap:10px; }
+  input[type="text"]{
+    padding:13px 14px;
+    border-radius:10px;
+    border:1.5px solid var(--line);
+    font-size:15px;
+    font-family:inherit;
+    outline:none;
+  }
+  input[type="text"]:focus{ border-color:var(--ink); }
+  button{
+    padding:13px 14px;
+    border-radius:10px;
+    border:none;
+    background:var(--ink);
+    color:#fff;
+    font-size:15px;
+    font-weight:700;
+    cursor:pointer;
+    font-family:inherit;
+  }
+  button:hover{ filter:brightness(1.1); }
+  .error{ color:#e0503a; font-size:12.5px; min-height:16px; margin-top:2px; }
+</style>
+</head>
+<body>
+  <div class="card">
+    <h1>🛍️ 방콕 쇼핑리스트</h1>
+    <p>이름(닉네임)을 입력하면 나만의 쇼핑리스트 페이지로 이동해요.<br>같은 이름으로 다시 들어오면 이전에 추가한 내용이 그대로 보여요.</p>
+    <form id="enterForm">
+      <input type="text" id="username" placeholder="이름 또는 닉네임" maxlength="40" autocomplete="off" autofocus>
+      <div class="error" id="err"></div>
+      <button type="submit">내 쇼핑리스트 열기</button>
+    </form>
+  </div>
+
+<script>
+document.getElementById('enterForm').addEventListener('submit', function(e){
+  e.preventDefault();
+  const input = document.getElementById('username');
+  const err = document.getElementById('err');
+  const name = input.value.trim();
+  if(!name){
+    err.textContent = '이름을 입력해줘.';
+    return;
+  }
+  if(name.length > 40){
+    err.textContent = '이름이 너무 길어요.';
+    return;
+  }
+  window.location.href = 'list.html?user=' + encodeURIComponent(name);
+});
+</script>
+</body>
+</html>

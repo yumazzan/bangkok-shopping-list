@@ -1,0 +1,194 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>방콕 쇼핑리스트</title>
+<style>
+:root{
+  --ink:#161616;
+  --sub:#8b8b8b;
+  --line:#ececec;
+  --bg:#ffffff;
+  --accent:#161616;
+  --danger:#e0503a;
+}
+* { box-sizing:border-box; }
+html,body{ margin:0; padding:0; }
+body{
+  font-family:-apple-system,BlinkMacSystemFont,'Apple SD Gothic Neo','Malgun Gothic',sans-serif;
+  background:var(--bg);
+  color:var(--ink);
+  padding:28px 28px 80px;
+  -webkit-font-smoothing:antialiased;
+}
+
+.title-row{ display:flex; align-items:center; gap:10px; margin-bottom:4px; }
+.title-row h1{ font-size:22px; font-weight:800; margin:0; letter-spacing:-0.3px; }
+.subtitle{ font-size:12.5px; color:var(--sub); margin:0 0 18px; }
+.subtitle a{ color:var(--sub); }
+.icon-toggle{
+  width:34px; height:34px; border-radius:50%; border:1.5px solid var(--line); background:#fff;
+  font-size:15px; cursor:pointer; display:flex; align-items:center; justify-content:center;
+  transition:all .15s ease;
+}
+.icon-toggle.active{ background:var(--ink); border-color:var(--ink); filter:none; }
+.icon-toggle:hover{ border-color:#bbb; }
+
+.toolbar{ display:flex; align-items:center; justify-content:space-between; gap:12px; margin:0 0 24px; flex-wrap:wrap; }
+.tabs{ display:flex; gap:8px; flex-wrap:wrap; }
+.tab{
+  display:flex; align-items:center; gap:5px;
+  padding:6px 11px; border-radius:8px; font-size:13.5px; font-weight:700;
+  border:1.5px solid transparent; cursor:pointer;
+  transition:all .15s ease; user-select:none;
+}
+.tab .n{ font-size:11px; font-weight:700; opacity:0.65; }
+.tab:hover{ filter:brightness(0.96); }
+
+.actions{ display:flex; gap:8px; }
+.btn{
+  padding:9px 16px; border-radius:100px; font-size:13.5px; font-weight:700;
+  border:1.5px solid var(--line); background:#fff; color:var(--ink); cursor:pointer;
+  font-family:inherit;
+}
+.btn.primary{ background:var(--ink); color:#fff; border-color:var(--ink); }
+.btn.danger{ color:var(--danger); border-color:#f3c7bd; }
+.btn:hover{ filter:brightness(0.97); }
+
+.grid{
+  display:grid;
+  grid-template-columns:repeat(auto-fill, minmax(230px, 1fr));
+  gap:20px;
+}
+
+.card{ position:relative; }
+.card.view{
+  aspect-ratio:3/4.1; border-radius:10px; overflow:hidden; position:relative;
+  background:#eee; box-shadow:0 1px 3px rgba(0,0,0,0.06);
+}
+.card.view img{
+  position:absolute; inset:0; width:100%; height:100%; object-fit:cover;
+}
+.tag{
+  position:absolute; top:10px; left:10px; z-index:3;
+  display:inline-flex; align-items:center; gap:4px;
+  font-size:10.5px; font-weight:800; padding:4px 8px; border-radius:7px;
+  backdrop-filter:blur(3px);
+}
+.overlay{
+  position:absolute; left:0; right:0; bottom:0; z-index:2;
+  padding:16px 14px 14px;
+  background:linear-gradient(to top, rgba(0,0,0,0.88) 0%, rgba(0,0,0,0.68) 42%, rgba(0,0,0,0.0) 100%);
+  color:#fff;
+}
+.overlay .name{ font-size:19px; font-weight:800; line-height:1.28; margin:0 0 6px; letter-spacing:-0.3px;
+  display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden; }
+.overlay .price{ font-size:13px; font-weight:500; color:#FFFD97; margin:0 0 4px; letter-spacing:-0.1px; }
+.overlay .note{ font-size:11.5px; font-weight:500; color:rgba(255,255,255,0.78); line-height:1.5;
+  display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden; }
+.card.view{ cursor:zoom-in; }
+
+.editbar{ position:absolute; top:10px; right:10px; display:flex; gap:6px; z-index:5; }
+.editbtn{
+  width:30px; height:30px; border-radius:50%; border:none; background:rgba(255,255,255,0.92);
+  display:flex; align-items:center; justify-content:center; font-size:14px; cursor:pointer;
+  box-shadow:0 1px 4px rgba(0,0,0,0.18);
+}
+.editbtn:hover{ background:#fff; }
+
+.card.editing{
+  border:1.5px solid var(--line); border-radius:10px; padding:14px; background:#fafafa;
+}
+.thumb{
+  width:100%; aspect-ratio:3/2; border-radius:8px; overflow:hidden; background:#eee;
+  display:flex; align-items:center; justify-content:center; margin-bottom:10px;
+}
+.thumb img{ width:100%; height:100%; object-fit:cover; }
+.editform{ display:flex; flex-direction:column; gap:8px; }
+.editform label{ font-size:11px; font-weight:700; color:var(--sub); margin-top:2px; }
+.editform input[type="text"], .editform select, .editform textarea{
+  padding:9px 10px; border-radius:7px; border:1.5px solid var(--line); font-size:13.5px;
+  font-family:inherit; width:100%; outline:none;
+}
+.editform textarea{ resize:vertical; min-height:52px; }
+.editform input[type="text"]:focus, .editform select:focus, .editform textarea:focus{ border-color:var(--ink); }
+.filepick input[type="file"]{ font-size:12px; }
+.row{ display:flex; gap:8px; }
+.row > div{ flex:1; }
+.formbtns{ display:flex; gap:8px; margin-top:6px; }
+
+.empty{ text-align:center; color:var(--sub); font-size:13.5px; padding:60px 0; display:none; }
+.footer-note{ text-align:center; color:var(--sub); font-size:11.5px; margin-top:36px; }
+
+.lightbox{
+  position:fixed; inset:0; background:rgba(0,0,0,0.82); display:none;
+  align-items:center; justify-content:center; z-index:50; padding:20px; cursor:zoom-out;
+}
+.lightbox.show{ display:flex; }
+.lightbox-inner{
+  background:#fff; border-radius:12px; overflow:hidden; max-width:420px; width:100%;
+  max-height:90vh; overflow-y:auto; cursor:default; position:relative;
+}
+.lightbox-close{
+  position:absolute; top:10px; right:10px; width:30px; height:30px; border-radius:50%;
+  border:none; background:rgba(0,0,0,0.55); color:#fff; font-size:15px; cursor:pointer; z-index:2;
+}
+.lightbox-tag{
+  position:absolute; top:10px; left:10px; z-index:2;
+  font-size:11px; font-weight:800; padding:5px 9px; border-radius:7px;
+}
+.lightbox-inner img{ width:100%; display:block; aspect-ratio:3/2.4; object-fit:cover; }
+.lightbox-info{ padding:16px; }
+.lightbox-info .name{ font-size:18px; font-weight:800; margin:0 0 8px; }
+.lightbox-info .price{ font-size:14px; font-weight:600; color:#b8860b; margin:0 0 8px; }
+.lightbox-info .note{ font-size:13px; color:var(--sub); line-height:1.6; }
+
+.toast{
+  position:fixed; bottom:24px; left:50%; transform:translateX(-50%);
+  background:var(--ink); color:#fff; padding:10px 18px; border-radius:100px;
+  font-size:13px; font-weight:600; opacity:0; pointer-events:none; transition:opacity .2s ease;
+  z-index:60;
+}
+.toast.show{ opacity:1; }
+</style>
+</head>
+<body>
+
+<div class="title-row">
+  <h1>🛍️ 방콕 쇼핑리스트</h1>
+  <button class="icon-toggle" id="editToggle" title="편집 모드">✏️</button>
+</div>
+<p class="subtitle" id="userLabel"></p>
+
+<div class="toolbar">
+  <div class="tabs" id="tabs"></div>
+  <div class="actions">
+    <button class="btn primary" id="addBtn" style="display:none;">＋ 항목 추가</button>
+  </div>
+</div>
+
+<div class="grid" id="grid"></div>
+<div class="empty" id="emptyMsg">아직 항목이 없어요. ✏️ 눌러서 추가해보세요.</div>
+
+<p class="footer-note">이 목록은 서버에 저장돼서 같은 이름으로 접속하면 어떤 기기·브라우저에서도 이어서 볼 수 있어요.</p>
+
+<div class="lightbox" id="lightbox">
+  <div class="lightbox-inner" onclick="event.stopPropagation()">
+    <button class="lightbox-close" onclick="closeLightbox()">✕</button>
+    <span class="lightbox-tag" id="lightbox-tag"></span>
+    <img id="lightbox-img" alt="">
+    <div class="lightbox-info">
+      <div class="name" id="lightbox-name"></div>
+      <div class="price" id="lightbox-price"></div>
+      <div class="note" id="lightbox-note"></div>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script src="config.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
