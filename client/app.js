@@ -7,6 +7,33 @@ const STORE_META = {
   dept:     { label:'백화점', icon:'🏬', bg:'#ece1fb', fg:'#7440d6' },
 };
 
+const CUSTOM_STORE_PALETTE = [
+  { bg:'#e0f2fe', fg:'#0369a1' },
+  { bg:'#fef9c3', fg:'#854d0e' },
+  { bg:'#fee2e2', fg:'#b91c1c' },
+  { bg:'#dcfce7', fg:'#15803d' },
+  { bg:'#f3e8ff', fg:'#7e22ce' },
+  { bg:'#ffe4e6', fg:'#be123c' },
+];
+
+function hashStr(s) {
+  let h = 0;
+  for (let i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) | 0;
+  return Math.abs(h);
+}
+
+function metaFor(key) {
+  if (STORE_META[key]) return STORE_META[key];
+  const c = CUSTOM_STORE_PALETTE[hashStr(key) % CUSTOM_STORE_PALETTE.length];
+  return { label: key, icon: '🏷️', bg: c.bg, fg: c.fg };
+}
+
+function allStoreKeys() {
+  const known = Object.keys(STORE_META).filter(k => k !== 'all');
+  const custom = [...new Set(items.map(it => it.store).filter(Boolean))].filter(k => !known.includes(k));
+  return [...known, ...custom];
+}
+
 const params = new URLSearchParams(window.location.search);
 const username = (params.get('user') || '').trim();
 if (!username) {
@@ -79,7 +106,7 @@ async function loadItems() {
 
 function counts() {
   const c = { all: items.length };
-  Object.keys(STORE_META).forEach(k => { if (k !== 'all') c[k] = 0; });
+  allStoreKeys().forEach(k => { c[k] = 0; });
   items.forEach(it => { c[it.store] = (c[it.store] || 0) + 1; });
   return c;
 }
@@ -88,8 +115,8 @@ function renderTabs() {
   const c = counts();
   const tabsEl = document.getElementById('tabs');
   tabsEl.innerHTML = '';
-  Object.keys(STORE_META).forEach(key => {
-    const meta = STORE_META[key];
+  ['all', ...allStoreKeys()].forEach(key => {
+    const meta = key === 'all' ? STORE_META.all : metaFor(key);
     const active = currentTab === key;
     const div = document.createElement('div');
     div.className = 'tab';
@@ -104,13 +131,14 @@ function renderTabs() {
     div.onclick = () => { currentTab = key; render(); };
     tabsEl.appendChild(div);
   });
+  tabsEl.appendChild(document.getElementById('addBtn'));
 }
 
 function escapeHTML(s) { return (s || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;'); }
 function escapeAttr(s) { return (s || '').replace(/&/g, '&amp;').replace(/"/g, '&quot;'); }
 
 function viewCardHTML(item) {
-  const meta = STORE_META[item.store] || { label: item.store, icon: '', bg: '#eee', fg: '#333' };
+  const meta = metaFor(item.store);
   const cover = galleryOf(item)[0] || '';
   return `
     <img src="${cover}" alt="">
@@ -316,12 +344,28 @@ function removeLightboxPhoto(index) {
   renderLightbox();
 }
 
+function onLbStoreChange(sel) {
+  const newInput = document.getElementById('lb-store-new');
+  if (sel.value === '__new__') {
+    newInput.style.display = 'block';
+    newInput.focus();
+  } else {
+    newInput.style.display = 'none';
+  }
+}
+
 async function saveLightbox() {
-  const store = document.getElementById('lb-store').value;
+  const storeSel = document.getElementById('lb-store').value;
   const name = document.getElementById('lb-name').value.trim();
   const price = document.getElementById('lb-price').value.trim();
   const note = document.getElementById('lb-note').value.trim();
   const want_rating = Number(document.getElementById('lb-rating').value);
+
+  let store = storeSel;
+  if (storeSel === '__new__') {
+    store = document.getElementById('lb-store-new').value.trim();
+    if (!store) { showToast('새 매장 이름을 입력해줘.'); return; }
+  }
 
   if (!name) { showToast('상품명을 입력해줘.'); return; }
 
@@ -368,7 +412,7 @@ function renderLightbox() {
 
   const gallery = currentGallery();
   const slide = Math.min(lbSlide, Math.max(0, gallery.length - 1));
-  const meta = STORE_META[lbItem.store] || { label: lbItem.store, icon: '', bg: '#eee', fg: '#333' };
+  const meta = metaFor(lbItem.store);
 
   const mediaHTML = `
     <div class="lightbox-media">
@@ -391,18 +435,18 @@ function renderLightbox() {
           ${lbItem.want_rating > 0 ? `<div class="rating">${starsText(lbItem.want_rating)}</div>` : ''}
         </div>
         <div class="note">${escapeHTML(lbItem.note)}</div>
-        ${editMode ? `<div class="lightbox-actions">
+        <div class="lightbox-actions">
           <button class="btn primary" onclick="openLightboxForEdit('${lbItem.id}')">수정</button>
           <button class="btn danger" onclick="deleteFromLightbox()">삭제</button>
-        </div>` : ''}
+        </div>
       </div>
     `;
     return;
   }
 
-  const storeOptions = Object.keys(STORE_META).filter(k => k !== 'all').map(k =>
-    `<option value="${k}" ${lbItem.store === k ? 'selected' : ''}>${STORE_META[k].label}</option>`
-  ).join('');
+  const storeOptions = allStoreKeys().map(k =>
+    `<option value="${k}" ${lbItem.store === k ? 'selected' : ''}>${metaFor(k).label}</option>`
+  ).join('') + `<option value="__new__">＋ 새 매장 추가</option>`;
   const ratingOptions = [0, 1, 2, 3].map((n) =>
     `<option value="${n}" ${Number(lbItem.want_rating || 0) === n ? 'selected' : ''}>${n === 0 ? '☆☆☆ (미지정)' : starsText(n)}</option>`
   ).join('');
@@ -424,7 +468,8 @@ function renderLightbox() {
           <label class="addphoto">＋<input type="file" accept="image/*" style="display:none;" onchange="addLightboxPhoto(this)"></label>
         </div>
         <label>매장</label>
-        <select id="lb-store">${storeOptions}</select>
+        <select id="lb-store" onchange="onLbStoreChange(this)">${storeOptions}</select>
+        <input type="text" id="lb-store-new" placeholder="새 매장 이름" style="display:none; margin-top:6px;">
         <label>상품명</label>
         <input type="text" id="lb-name" value="${escapeAttr(lbItem.name)}">
         <div class="row">
