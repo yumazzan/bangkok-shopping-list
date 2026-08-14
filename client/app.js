@@ -23,9 +23,9 @@ function hashStr(s) {
 }
 
 function metaFor(key) {
-  if (STORE_META[key]) return STORE_META[key];
+  if (STORE_META[key]) return { ...STORE_META[key], icon: customStoreIcons[key] || STORE_META[key].icon };
   const c = CUSTOM_STORE_PALETTE[hashStr(key) % CUSTOM_STORE_PALETTE.length];
-  return { label: key, icon: '🏷️', bg: c.bg, fg: c.fg };
+  return { label: key, icon: customStoreIcons[key] || '🏷️', bg: c.bg, fg: c.fg };
 }
 
 function allStoreKeys() {
@@ -42,8 +42,20 @@ if (!username) {
 let items = [];
 let currentTab = 'all';
 let editMode = false;
-let renamingInline = false;
 let cloneSourceItems = [];
+const UI_PREFS_KEY = `bkk-shopping-ui:${username}`;
+let siteTitle = '🛍️ 방콕 쇼핑리스트';
+let customStoreIcons = {};
+
+try {
+  const prefs = JSON.parse(localStorage.getItem(UI_PREFS_KEY) || '{}');
+  if (typeof prefs.title === 'string' && prefs.title.trim()) siteTitle = prefs.title.trim();
+  if (prefs.icons && typeof prefs.icons === 'object') customStoreIcons = prefs.icons;
+} catch (_) {}
+
+function saveUiPrefs() {
+  localStorage.setItem(UI_PREFS_KEY, JSON.stringify({ title: siteTitle, icons: customStoreIcons }));
+}
 
 const SINI_RECOMMENDED_ITEMS = [
   { store: 'cvs', name: "G'nite 카모마일 검미 (수면 보조)", price: '약 40바트 (1포 4개입)', note: '블랙커런트·카모마일 맛, 기존 포도맛과 다른 라인' },
@@ -318,7 +330,7 @@ function renderTabs() {
   const tabPillsEl = document.getElementById('tabPills');
   tabPillsEl.innerHTML = '';
   ['all', ...allStoreKeys()].forEach(key => {
-    const meta = key === 'all' ? STORE_META.all : metaFor(key);
+    const meta = metaFor(key);
     const active = currentTab === key;
     const div = document.createElement('div');
     div.className = 'tab';
@@ -329,7 +341,15 @@ function renderTabs() {
       div.style.background = active ? meta.fg : meta.bg;
       div.style.color = active ? '#fff' : meta.fg;
     }
-    div.innerHTML = `<span>${meta.icon}</span><span>${meta.label}</span><span class="n">${c[key] || 0}</span>`;
+    div.innerHTML = `${editMode
+      ? `<button class="tab-icon-edit" type="button" title="아이콘 변경">${escapeHTML(meta.icon)}</button>`
+      : `<span>${escapeHTML(meta.icon)}</span>`}<span>${escapeHTML(meta.label)}</span><span class="n">${c[key] || 0}</span>`;
+    if (editMode) {
+      div.querySelector('.tab-icon-edit').onclick = (event) => {
+        event.stopPropagation();
+        changeStoreIcon(key, meta.icon);
+      };
+    }
     div.onclick = () => { currentTab = key; render(); };
     tabPillsEl.appendChild(div);
   });
@@ -394,47 +414,33 @@ async function deleteItem(id) {
   }
 }
 
-// ---------- username bar (inline rename, no native prompt) ----------
+// ---------- header editing ----------
 
 function renderUsernameBar() {
   const bar = document.getElementById('usernameBar');
-  if (!renamingInline) {
-    bar.innerHTML = `
-      <span class="unText" onclick="startRenameInline()">${escapeHTML(username)}</span>
-      <button class="editicon" onclick="startRenameInline()" title="이름 변경">✎</button>
-    `;
-    return;
+  bar.innerHTML = editMode
+    ? `<input type="text" id="unInput" value="${escapeAttr(username)}" maxlength="40" aria-label="닉네임">`
+    : `<span class="unText">${escapeHTML(username)}</span>`;
+
+  const title = document.getElementById('siteTitle');
+  if (editMode) {
+    title.innerHTML = `<input class="title-edit-input" id="titleEditInput" value="${escapeAttr(siteTitle)}" maxlength="60" aria-label="페이지 제목">`;
+  } else {
+    title.textContent = siteTitle;
   }
-  bar.innerHTML = `
-    <input type="text" id="unInput" value="${escapeAttr(username)}" maxlength="40">
-    <button class="editicon" onclick="confirmRenameInline()" title="저장">✓</button>
-    <button class="editicon" onclick="cancelRenameInline()" title="취소">✕</button>
-  `;
+}
+
+async function saveHeaderEdits() {
+  const titleInput = document.getElementById('titleEditInput');
   const input = document.getElementById('unInput');
-  input.focus();
-  input.select();
-  input.addEventListener('keydown', (e) => {
-    if (e.key === 'Enter') confirmRenameInline();
-    if (e.key === 'Escape') cancelRenameInline();
-  });
-}
-
-function startRenameInline() {
-  renamingInline = true;
-  renderUsernameBar();
-}
-
-function cancelRenameInline() {
-  renamingInline = false;
-  renderUsernameBar();
-}
-
-async function confirmRenameInline() {
-  const input = document.getElementById('unInput');
+  const newTitle = titleInput.value.trim();
   const newUsername = input.value.trim();
+  if (!newTitle) { showToast('제목을 입력해줘.'); return false; }
   if (!newUsername) { showToast('이름을 입력해줘.'); return; }
   if (newUsername.length > 40) { showToast('이름이 너무 길어요.'); return; }
-  if (newUsername === username) { renamingInline = false; renderUsernameBar(); return; }
+  siteTitle = newTitle;
+  saveUiPrefs();
+  if (newUsername === username) return true;
 
   try {
     const res = await fetch(apiUrl(`/api/users/${encodeURIComponent(username)}/rename`), {
@@ -444,13 +450,26 @@ async function confirmRenameInline() {
     });
     if (res.status === 409) {
       showToast('이미 사용 중인 이름이에요. 다른 이름으로 해줘.');
-      return;
+      return false;
     }
     if (!res.ok) throw new Error('rename failed');
+    localStorage.setItem(`bkk-shopping-ui:${newUsername}`, JSON.stringify({ title: siteTitle, icons: customStoreIcons }));
     window.location.href = 'list.html?user=' + encodeURIComponent(newUsername);
+    return false;
   } catch (e) {
     showToast('이름 변경에 실패했어. 다시 시도해줘.');
+    return false;
   }
+}
+
+function changeStoreIcon(key, currentIcon) {
+  const next = window.prompt('이 카테고리에 사용할 아이콘을 입력해줘.', currentIcon);
+  if (next === null) return;
+  const icon = next.trim();
+  if (!icon) { showToast('아이콘을 입력해줘.'); return; }
+  customStoreIcons[key] = icon.slice(0, 8);
+  saveUiPrefs();
+  render();
 }
 
 // ---------- lightbox ----------
@@ -881,10 +900,12 @@ lightboxInnerEl.addEventListener('pointerup', (e) => {
 });
 lightboxInnerEl.addEventListener('pointercancel', () => { lbSwipe = null; });
 
-document.getElementById('editToggle').onclick = () => {
+document.getElementById('editToggle').onclick = async () => {
+  if (editMode && !(await saveHeaderEdits())) return;
   editMode = !editMode;
   document.getElementById('editToggle').classList.toggle('active', editMode);
   document.getElementById('editToggle').textContent = editMode ? '✅' : '✏️';
+  renderUsernameBar();
   render();
 };
 document.getElementById('addBtn').onclick = openLightboxForNew;
