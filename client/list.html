@@ -217,8 +217,9 @@ body{
 .cloneBox{ background:#fff; border-radius:14px; padding:20px; width:min(520px, 100%); max-height:86vh; overflow:auto; }
 .cloneBox h2{ margin:0 0 6px; font-size:19px; }
 .cloneHelp{ margin:0 0 14px; color:var(--sub); font-size:12.5px; line-height:1.5; }
-.cloneSearch{ display:flex; gap:8px; }
-.cloneSearch input{ flex:1; min-width:0; padding:10px 11px; border:1.5px solid var(--line); border-radius:8px; font:inherit; }
+.cloneUsers{ display:flex; flex-wrap:wrap; gap:7px; margin:10px 0 12px; }
+.cloneUser{ padding:8px 12px; border:1.5px solid var(--line); border-radius:100px; background:#fff; color:var(--ink); font:inherit; font-size:13px; font-weight:700; cursor:pointer; }
+.cloneUser:hover, .cloneUser.active{ border-color:var(--ink); background:var(--ink); color:#fff; }
 .cloneStatus{ min-height:20px; margin:10px 0 6px; color:var(--sub); font-size:12.5px; }
 .cloneTools{ display:none; align-items:center; justify-content:space-between; margin:8px 0; font-size:12.5px; }
 .cloneList{ display:grid; gap:7px; max-height:42vh; overflow:auto; }
@@ -264,13 +265,13 @@ body{
 <div class="toolbar">
   <div class="tabs" id="tabs">
     <div id="tabPills" style="display:contents"></div>
-    <button class="icon-toggle" id="addBtn" title="항목 추가">＋</button>
-    <button class="icon-toggle" id="importCardsBtn" title="다른 사용자 카드 가져오기">⇩</button>
+    <button class="icon-toggle" id="addBtn" title="항목 추가">✚</button>
+    <button class="icon-toggle" id="importCardsBtn" title="다른 사용자 카드 가져오기">⎋</button>
   </div>
 </div>
 
 <div class="grid" id="grid"></div>
-<div class="empty" id="emptyMsg">아직 항목이 없어요. ＋ 눌러서 추가해보세요.</div>
+<div class="empty" id="emptyMsg">아직 항목이 없어요. ✚ 눌러서 추가해보세요.</div>
 
 <p class="footer-note">이 목록은 서버에 저장돼서 같은 이름으로 접속하면 어떤 기기·브라우저에서도 이어서 볼 수 있어요.</p>
 
@@ -300,6 +301,6 @@ body{
 </div>
 
 <script src="config.js?v=8"></script>
-<script src="app.js?v=9"></script>
+<script src="app.js?v=10"></script>
 </body>
 </html>
