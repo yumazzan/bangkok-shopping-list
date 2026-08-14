@@ -29,7 +29,6 @@ let items = [];
 let currentTab = 'all';
 let editMode = false;
 let editingId = null;
-let newDraft = null;
 
 function apiUrl(path) {
   return window.API_BASE.replace(/\/$/, '') + path;
@@ -87,7 +86,7 @@ function renderTabs() {
 function escapeHTML(s) { return (s || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;'); }
 function escapeAttr(s) { return (s || '').replace(/&/g, '&amp;').replace(/"/g, '&quot;'); }
 
-function editorCardHTML(item, isNew) {
+function editorCardHTML(item) {
   const storeOptions = Object.keys(STORE_META).filter(k => k !== 'all').map(k =>
     `<option value="${k}" ${item.store === k ? 'selected' : ''}>${STORE_META[k].label}</option>`
   ).join('');
@@ -113,8 +112,7 @@ function editorCardHTML(item, isNew) {
       <textarea id="note-${item.id}">${escapeHTML(item.note)}</textarea>
       <div class="formbtns">
         <button class="btn primary" onclick="saveEdit('${item.id}')">저장</button>
-        ${isNew ? `<button class="btn" onclick="cancelNew()">취소</button>`
-                : `<button class="btn" onclick="cancelEdit()">취소</button>`}
+        <button class="btn" onclick="cancelEdit()">취소</button>
       </div>
     </div>
   `;
@@ -143,18 +141,9 @@ function render() {
   const emptyMsg = document.getElementById('emptyMsg');
   grid.innerHTML = '';
 
-  document.getElementById('addBtn').style.display = editMode ? 'inline-block' : 'none';
-
   let list = currentTab === 'all' ? items.slice() : items.filter(it => it.store === currentTab);
 
-  if (newDraft && (currentTab === 'all' || currentTab === newDraft.store)) {
-    const div = document.createElement('div');
-    div.className = 'card editing';
-    div.innerHTML = editorCardHTML(newDraft, true);
-    grid.appendChild(div);
-  }
-
-  if (list.length === 0 && !newDraft) {
+  if (list.length === 0) {
     emptyMsg.style.display = 'block';
   } else {
     emptyMsg.style.display = 'none';
@@ -164,7 +153,7 @@ function render() {
     const div = document.createElement('div');
     if (item.id === editingId) {
       div.className = 'card editing';
-      div.innerHTML = editorCardHTML(item, false);
+      div.innerHTML = editorCardHTML(item);
     } else {
       div.className = 'card view';
       div.innerHTML = viewCardHTML(item);
@@ -173,7 +162,6 @@ function render() {
     grid.appendChild(div);
   });
 
-  if (newDraft) wireFilePicker(newDraft.id);
   if (editingId) wireFilePicker(editingId);
 }
 
@@ -193,7 +181,7 @@ function wireFilePicker(id) {
   };
 }
 
-function startEdit(id) { editingId = id; newDraft = null; render(); }
+function startEdit(id) { editingId = id; render(); }
 function cancelEdit() { editingId = null; render(); }
 
 async function saveEdit(id) {
@@ -205,22 +193,6 @@ async function saveEdit(id) {
   const img = thumb.dataset.img;
 
   if (!name) { showToast('상품명을 입력해줘.'); return; }
-
-  if (newDraft && newDraft.id === id) {
-    try {
-      const res = await fetch(apiUrl(`/api/users/${encodeURIComponent(username)}/items`), {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ store, name, price, note, img: img || '' }),
-      });
-      if (!res.ok) throw new Error('save failed');
-      newDraft = null;
-      await loadItems();
-    } catch (e) {
-      showToast('저장에 실패했어. 다시 시도해줘.');
-    }
-    return;
-  }
 
   const body = { store, name, price, note };
   if (img) body.img = img;
@@ -274,14 +246,6 @@ async function renameUser() {
   }
 }
 
-function startAdd() {
-  const id = 'draft-' + Date.now();
-  newDraft = { id, store: currentTab === 'all' ? 'watsons' : currentTab, name: '', price: '', note: '', img: '' };
-  editingId = null;
-  render();
-}
-function cancelNew() { newDraft = null; render(); }
-
 function openLightbox(id) {
   const item = items.find(it => it.id === id);
   if (!item) return;
@@ -305,9 +269,7 @@ document.getElementById('editToggle').onclick = () => {
   document.getElementById('editToggle').classList.toggle('active', editMode);
   document.getElementById('editToggle').textContent = editMode ? '✅' : '✏️';
   editingId = null;
-  newDraft = null;
   render();
 };
-document.getElementById('addBtn').onclick = startAdd;
 
 loadItems();
