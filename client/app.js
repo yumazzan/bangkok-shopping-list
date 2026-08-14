@@ -12,12 +12,10 @@ const username = (params.get('user') || '').trim();
 if (!username) {
   window.location.href = 'index.html';
 }
-document.getElementById('usernameText').textContent = username;
-document.getElementById('usernameBar').onclick = renameUser;
-
 let items = [];
 let currentTab = 'all';
 let editMode = false;
+let renamingInline = false;
 
 // lightbox state
 let lbItem = null;        // the item being viewed/edited (a live items[] entry, or a draft for a new item)
@@ -46,6 +44,25 @@ function starsText(n) {
 
 function galleryOf(item) {
   return [item.img, ...(item.images || [])].filter(Boolean);
+}
+
+function customConfirm(message) {
+  return new Promise((resolve) => {
+    const overlay = document.createElement('div');
+    overlay.className = 'confirmOverlay';
+    overlay.innerHTML = `
+      <div class="confirmBox">
+        <p>${escapeHTML(message)}</p>
+        <div class="confirmBtns">
+          <button class="btn" id="confirmCancel">취소</button>
+          <button class="btn danger" id="confirmOk">삭제</button>
+        </div>
+      </div>
+    `;
+    document.body.appendChild(overlay);
+    overlay.querySelector('#confirmCancel').onclick = () => { overlay.remove(); resolve(false); };
+    overlay.querySelector('#confirmOk').onclick = () => { overlay.remove(); resolve(true); };
+  });
 }
 
 async function loadItems() {
@@ -119,8 +136,6 @@ function render() {
   const emptyMsg = document.getElementById('emptyMsg');
   grid.innerHTML = '';
 
-  document.getElementById('addBtn').style.display = editMode ? 'flex' : 'none';
-
   let list = currentTab === 'all' ? items.slice() : items.filter(it => it.store === currentTab);
 
   if (list.length === 0) {
@@ -139,7 +154,8 @@ function render() {
 }
 
 async function deleteItem(id) {
-  if (!confirm('이 항목을 삭제할까?')) return;
+  const ok = await customConfirm('이 항목을 삭제할까?');
+  if (!ok) return;
   try {
     const res = await fetch(apiUrl(`/api/users/${encodeURIComponent(username)}/items/${id}`), { method: 'DELETE' });
     if (!res.ok) throw new Error('delete failed');
@@ -149,13 +165,47 @@ async function deleteItem(id) {
   }
 }
 
-async function renameUser() {
-  const next = prompt('새 이름을 입력해줘', username);
-  if (next === null) return;
-  const newUsername = next.trim();
+// ---------- username bar (inline rename, no native prompt) ----------
+
+function renderUsernameBar() {
+  const bar = document.getElementById('usernameBar');
+  if (!renamingInline) {
+    bar.innerHTML = `
+      <span class="unText" onclick="startRenameInline()">${escapeHTML(username)}</span>
+      <button class="editicon" onclick="startRenameInline()" title="이름 변경">✎</button>
+    `;
+    return;
+  }
+  bar.innerHTML = `
+    <input type="text" id="unInput" value="${escapeAttr(username)}" maxlength="40">
+    <button class="editicon" onclick="confirmRenameInline()" title="저장">✓</button>
+    <button class="editicon" onclick="cancelRenameInline()" title="취소">✕</button>
+  `;
+  const input = document.getElementById('unInput');
+  input.focus();
+  input.select();
+  input.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter') confirmRenameInline();
+    if (e.key === 'Escape') cancelRenameInline();
+  });
+}
+
+function startRenameInline() {
+  renamingInline = true;
+  renderUsernameBar();
+}
+
+function cancelRenameInline() {
+  renamingInline = false;
+  renderUsernameBar();
+}
+
+async function confirmRenameInline() {
+  const input = document.getElementById('unInput');
+  const newUsername = input.value.trim();
   if (!newUsername) { showToast('이름을 입력해줘.'); return; }
   if (newUsername.length > 40) { showToast('이름이 너무 길어요.'); return; }
-  if (newUsername === username) return;
+  if (newUsername === username) { renamingInline = false; renderUsernameBar(); return; }
 
   try {
     const res = await fetch(apiUrl(`/api/users/${encodeURIComponent(username)}/rename`), {
@@ -411,4 +461,5 @@ document.getElementById('editToggle').onclick = () => {
 };
 document.getElementById('addBtn').onclick = openLightboxForNew;
 
+renderUsernameBar();
 loadItems();

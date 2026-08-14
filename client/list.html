@@ -28,14 +28,18 @@ body{
 .title-icons{ display:flex; gap:8px; }
 .usernamebar{
   display:inline-flex; align-items:center; gap:6px;
-  margin:0 0 14px; padding:7px 14px; border-radius:9px;
-  border:1.5px solid var(--line); background:#fff; cursor:pointer;
+  margin:0 0 18px; padding:7px 14px; border-radius:9px;
+  border:1.5px solid var(--line); background:#fff;
   font-family:inherit; font-size:14px; font-weight:700; color:var(--ink);
 }
-.usernamebar:hover{ border-color:var(--ink); background:#fafafa; }
-.usernamebar .editicon{ font-size:12px; opacity:0.55; }
-.subtitle{ font-size:12.5px; color:var(--sub); margin:0 0 18px; }
-.subtitle a{ color:var(--sub); }
+.usernamebar .unText{ cursor:pointer; }
+.usernamebar .editicon{
+  background:none; border:none; cursor:pointer; font-size:14px; opacity:0.55; padding:2px; font-family:inherit;
+}
+.usernamebar .editicon:hover{ opacity:1; }
+.usernamebar input[type="text"]{
+  border:none; outline:none; font:inherit; font-weight:700; color:var(--ink); width:140px; padding:0;
+}
 .icon-toggle{
   width:34px; height:34px; border-radius:50%; border:1.5px solid var(--line); background:#fff;
   font-size:15px; cursor:pointer; display:flex; align-items:center; justify-content:center;
@@ -142,7 +146,7 @@ body{
   border:none; background:rgba(0,0,0,0.55); color:#fff; font-size:15px; cursor:pointer; z-index:2;
 }
 .lightbox-media{ position:relative; background:#eee; }
-.lightbox-media img{ width:100%; display:block; aspect-ratio:3/2.4; object-fit:cover; }
+.lightbox-media img{ width:100%; display:block; max-height:60vh; object-fit:contain; }
 .lightbox-tag{
   position:absolute; top:10px; left:10px; z-index:2;
   font-size:11px; font-weight:800; padding:5px 9px; border-radius:7px;
@@ -183,6 +187,16 @@ body{
   z-index:60;
 }
 .toast.show{ opacity:1; }
+
+.confirmOverlay{
+  position:fixed; inset:0; background:rgba(0,0,0,0.5); display:flex;
+  align-items:center; justify-content:center; z-index:70; padding:20px;
+}
+.confirmBox{
+  background:#fff; border-radius:12px; padding:20px; max-width:300px; width:100%;
+}
+.confirmBox p{ margin:0 0 16px; font-size:14px; line-height:1.5; }
+.confirmBtns{ display:flex; gap:8px; justify-content:flex-end; }
 </style>
 </head>
 <body>
@@ -193,18 +207,15 @@ body{
     <button class="icon-toggle" id="editToggle" title="편집 모드">✏️</button>
   </div>
 </div>
-<button class="usernamebar" id="usernameBar" title="이름 변경">
-  <span id="usernameText"></span><span class="editicon">✎</span>
-</button>
-<p class="subtitle"><a href="index.html">다른 이름으로 열기</a></p>
+<div class="usernamebar" id="usernameBar"></div>
 
 <div class="toolbar">
   <div class="tabs" id="tabs"></div>
-  <button class="icon-toggle" id="addBtn" title="항목 추가" style="display:none;">＋</button>
+  <button class="icon-toggle" id="addBtn" title="항목 추가">＋</button>
 </div>
 
 <div class="grid" id="grid"></div>
-<div class="empty" id="emptyMsg">아직 항목이 없어요. ✏️ 눌러서 편집 모드로 들어간 다음 ＋ 로 추가해보세요.</div>
+<div class="empty" id="emptyMsg">아직 항목이 없어요. ＋ 눌러서 추가해보세요.</div>
 
 <p class="footer-note">이 목록은 서버에 저장돼서 같은 이름으로 접속하면 어떤 기기·브라우저에서도 이어서 볼 수 있어요.</p>
 
@@ -214,7 +225,7 @@ body{
 
 <div class="toast" id="toast"></div>
 
-<script src="config.js"></script>
-<script src="app.js"></script>
+<script src="config.js?v=2"></script>
+<script src="app.js?v=2"></script>
 </body>
 </html>
