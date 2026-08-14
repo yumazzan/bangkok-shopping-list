@@ -158,7 +158,7 @@ body{
   border:none; background:rgba(0,0,0,0.55); color:#fff; font-size:15px; cursor:pointer; z-index:2;
 }
 .lightbox-media{ position:relative; background:#eee; }
-.lightbox-media img{ width:100%; display:block; max-height:60vh; object-fit:contain; }
+.lightbox-media img{ width:100%; display:block; height:auto; }
 .lightbox-tag{
   position:absolute; top:10px; left:10px; z-index:2;
   font-size:11px; font-weight:800; padding:5px 9px; border-radius:7px;
@@ -209,6 +209,21 @@ body{
 }
 .confirmBox p{ margin:0 0 16px; font-size:14px; line-height:1.5; }
 .confirmBtns{ display:flex; gap:8px; justify-content:flex-end; }
+
+.cropOverlay{
+  position:fixed; inset:0; background:rgba(0,0,0,0.85); display:none;
+  align-items:center; justify-content:center; z-index:80; padding:20px;
+}
+.cropOverlay.show{ display:flex; }
+.cropBox{ background:#fff; border-radius:12px; padding:16px; max-width:340px; width:100%; }
+.cropBox p{ margin:0 0 10px; font-size:12.5px; color:var(--sub); }
+.cropFrame{
+  position:relative; width:100%; aspect-ratio:3/4.1; overflow:hidden; border-radius:8px;
+  background:#111; touch-action:none; cursor:grab;
+}
+.cropFrame img{ position:absolute; top:0; left:0; user-select:none; -webkit-user-drag:none; }
+.cropBox input[type="range"]{ width:100%; margin:14px 0 6px; }
+.cropBtns{ display:flex; gap:8px; justify-content:flex-end; }
 </style>
 </head>
 <body>
@@ -237,7 +252,21 @@ body{
 
 <div class="toast" id="toast"></div>
 
-<script src="config.js?v=4"></script>
-<script src="app.js?v=4"></script>
+<div class="cropOverlay" id="cropOverlay">
+  <div class="cropBox" onclick="event.stopPropagation()">
+    <p>드래그해서 위치를 옮기고, 슬라이더로 확대/축소해줘</p>
+    <div class="cropFrame" id="cropFrame">
+      <img id="cropImg" alt="">
+    </div>
+    <input type="range" id="cropZoom" min="0" max="100" value="0">
+    <div class="cropBtns">
+      <button class="btn" id="cropCancelBtn">취소</button>
+      <button class="btn primary" id="cropConfirmBtn">완료</button>
+    </div>
+  </div>
+</div>
+
+<script src="config.js?v=5"></script>
+<script src="app.js?v=5"></script>
 </body>
 </html>

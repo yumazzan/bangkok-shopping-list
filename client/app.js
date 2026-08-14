@@ -315,42 +315,117 @@ function slideTo(i) {
   renderLightbox();
 }
 
-function resizeImageFile(file, maxDim, quality) {
-  return new Promise((resolve, reject) => {
+// ---------- photo cropper ----------
+
+let cropResolve = null;
+let cropImgNatural = null;
+let cropScale = 1;
+let cropMinScale = 1;
+let cropOffsetX = 0;
+let cropOffsetY = 0;
+let cropDrag = null;
+
+function cropFrameSize() {
+  const frame = document.getElementById('cropFrame');
+  return { w: frame.clientWidth, h: frame.clientHeight };
+}
+
+function clampCropOffsets() {
+  const { w: fw, h: fh } = cropFrameSize();
+  const iw = cropImgNatural.w * cropScale;
+  const ih = cropImgNatural.h * cropScale;
+  cropOffsetX = Math.min(0, Math.max(fw - iw, cropOffsetX));
+  cropOffsetY = Math.min(0, Math.max(fh - ih, cropOffsetY));
+}
+
+function applyCropTransform() {
+  const cropImgEl = document.getElementById('cropImg');
+  cropImgEl.style.width = (cropImgNatural.w * cropScale) + 'px';
+  cropImgEl.style.height = (cropImgNatural.h * cropScale) + 'px';
+  cropImgEl.style.transform = `translate(${cropOffsetX}px, ${cropOffsetY}px)`;
+}
+
+function openCropper(file) {
+  return new Promise((resolve) => {
+    cropResolve = resolve;
+    document.getElementById('cropOverlay').classList.add('show');
+    const cropImgEl = document.getElementById('cropImg');
     const reader = new FileReader();
     reader.onload = (ev) => {
-      const img = new Image();
-      img.onload = () => {
-        let { width, height } = img;
-        if (width > maxDim || height > maxDim) {
-          if (width > height) { height = Math.round((height * maxDim) / width); width = maxDim; }
-          else { width = Math.round((width * maxDim) / height); height = maxDim; }
-        }
-        const canvas = document.createElement('canvas');
-        canvas.width = width;
-        canvas.height = height;
-        canvas.getContext('2d').drawImage(img, 0, 0, width, height);
-        resolve(canvas.toDataURL('image/jpeg', quality));
+      cropImgEl.onload = () => {
+        cropImgNatural = { w: cropImgEl.naturalWidth, h: cropImgEl.naturalHeight };
+        const { w: fw, h: fh } = cropFrameSize();
+        cropMinScale = Math.max(fw / cropImgNatural.w, fh / cropImgNatural.h);
+        cropScale = cropMinScale;
+        cropOffsetX = (fw - cropImgNatural.w * cropScale) / 2;
+        cropOffsetY = (fh - cropImgNatural.h * cropScale) / 2;
+        document.getElementById('cropZoom').value = 0;
+        applyCropTransform();
       };
-      img.onerror = reject;
-      img.src = ev.target.result;
+      cropImgEl.src = ev.target.result;
     };
-    reader.onerror = reject;
     reader.readAsDataURL(file);
   });
 }
+
+function finishCropper(dataUrl) {
+  document.getElementById('cropOverlay').classList.remove('show');
+  document.getElementById('cropImg').src = '';
+  const resolve = cropResolve;
+  cropResolve = null;
+  if (resolve) resolve(dataUrl);
+}
+
+document.getElementById('cropZoom').addEventListener('input', (e) => {
+  const { w: fw, h: fh } = cropFrameSize();
+  const t = Number(e.target.value) / 100;
+  const newScale = cropMinScale * (1 + t * 2);
+  const cx = (fw / 2 - cropOffsetX) / cropScale;
+  const cy = (fh / 2 - cropOffsetY) / cropScale;
+  cropScale = newScale;
+  cropOffsetX = fw / 2 - cx * cropScale;
+  cropOffsetY = fh / 2 - cy * cropScale;
+  clampCropOffsets();
+  applyCropTransform();
+});
+
+const cropFrameEl = document.getElementById('cropFrame');
+cropFrameEl.addEventListener('pointerdown', (e) => {
+  cropDrag = { x: e.clientX, y: e.clientY, ox: cropOffsetX, oy: cropOffsetY };
+  cropFrameEl.setPointerCapture(e.pointerId);
+});
+cropFrameEl.addEventListener('pointermove', (e) => {
+  if (!cropDrag) return;
+  cropOffsetX = cropDrag.ox + (e.clientX - cropDrag.x);
+  cropOffsetY = cropDrag.oy + (e.clientY - cropDrag.y);
+  clampCropOffsets();
+  applyCropTransform();
+});
+cropFrameEl.addEventListener('pointerup', () => { cropDrag = null; });
+cropFrameEl.addEventListener('pointercancel', () => { cropDrag = null; });
+
+document.getElementById('cropConfirmBtn').onclick = () => {
+  const { w: fw, h: fh } = cropFrameSize();
+  const OUTPUT_W = 720;
+  const OUTPUT_H = Math.round((OUTPUT_W * fh) / fw);
+  const sx = -cropOffsetX / cropScale;
+  const sy = -cropOffsetY / cropScale;
+  const sw = fw / cropScale;
+  const sh = fh / cropScale;
+  const canvas = document.createElement('canvas');
+  canvas.width = OUTPUT_W;
+  canvas.height = OUTPUT_H;
+  canvas.getContext('2d').drawImage(document.getElementById('cropImg'), sx, sy, sw, sh, 0, 0, OUTPUT_W, OUTPUT_H);
+  finishCropper(canvas.toDataURL('image/jpeg', 0.85));
+};
+document.getElementById('cropCancelBtn').onclick = () => finishCropper(null);
 
 async function addLightboxPhoto(input) {
   const file = input.files[0];
   if (!file) return;
   input.value = '';
-  let dataUrl;
-  try {
-    dataUrl = await resizeImageFile(file, 1280, 0.82);
-  } catch (e) {
-    showToast('사진을 처리하지 못했어. 다시 시도해줘.');
-    return;
-  }
+  const dataUrl = await openCropper(file);
+  if (!dataUrl) return;
   if (!lbWorkingImg) {
     lbWorkingImg = dataUrl;
   } else {
