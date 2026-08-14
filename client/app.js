@@ -53,6 +53,18 @@ const SINI_RECOMMENDED_ITEMS = [
   { store: 'watsons', name: '버노바 젤 플러스 (알로에+센텔라)', price: '약 90~130바트 (추정, 70g)', note: '화상·자극 진정 쿨링젤, 피부 흡수력이 좋다는 후기' },
   { store: 'watsons', name: '바세린 헬시브라이트 선크림 세럼 (SPF50+ Extra Cooling)', price: '169바트 (300ml, 세일가)', note: '얼굴엔 밀린다는 후기, 바디용으로 추천' },
   { store: 'cvs', name: 'bio Sachmart 슈퍼 트리트먼트 크림 (블루 파우치)', price: '약 10~15바트 (1포 기준, 추정)', note: '파란색 파우치의 기적이라 불리는 헤어트리트먼트' },
+  { store: 'bigc', name: 'Blue Elephant 그린 커리 페이스트', price: '59바트 (70g, 사진 확인)', note: '미쉐린 레스토랑 비밀 레시피로 소개된 화상형 액상 베이스. 프리미엄 마트·백화점 식품관' },
+  { store: 'bigc', name: 'Kewpie 트러플 마요네즈', price: '약 65바트 (90g, 검색가)', note: '트러플 풍미의 튜브형 마요네즈. 빅씨 등 대형마트 가격은 시점별 변동 가능' },
+  { store: 'bigc', name: 'Kewpie 스리라차 마요네즈', price: '약 50바트 (140g, 검색가)', note: '스리라차의 매콤함과 마요네즈의 고소함을 섞은 소스' },
+  { store: 'bigc', name: 'Doi Kham 오렌지 마멀레이드 튜브', price: '85바트 (약 220g, 사진 매대가)', note: '깨질 걱정이 적은 튜브형 잼이라 귀국 선물로 적합' },
+  { store: 'bigc', name: '바나나 타마린드 크리스피', price: '55바트 (90g, 사진 매대가)', note: '바삭한 바나나 사이에 새콤달콤한 타마린드를 넣은 태국 간식' },
+  { store: 'bigc', name: 'Lobo 태국 커리 페이스트', price: '17~19바트 (1팩, 사진 확인)', note: '그린·마싸만·파낭 등 종류가 다양한 가볍고 부피 작은 페이스트' },
+  { store: 'bigc', name: 'Roi Thai 커리 소스', price: '약 40바트 (1팩, 사진 확인)', note: '그린·마싸만·파낭 커리. 붓고 끓이는 액상형이라 조리가 간편' },
+  { store: 'cvs', name: 'Muek Groob 마라맛 곤약 오징어 스낵', price: '25바트 (50g, 사진 매대가)', note: '오징어 모양 곤약 스낵. 쫄깃하고 매콤한 마라맛' },
+  { store: 'bigc', name: 'Nok Thai 5Star4A 농축 허브 치약', price: '약 189바트 (100g, 검색가)', note: '잇몸·치석 케어용 농축 허브 치약. 완두콩 크기만 사용' },
+  { store: 'market', name: 'Quincy Ginseng Soap 인삼 비누', price: '약 60~100바트 (추정)', note: '인삼 성분을 내세운 태국 비누. 매장·구성에 따라 가격 차이가 큼' },
+  { store: 'cvs', name: '바삭한 팽이버섯 과자 오리지널', price: '약 20바트 (사진 매대가)', note: '팽이버섯을 통째로 바삭하게 튀긴 오리지널 맛 스낵' },
+  { store: 'watsons', name: 'SASI All-Day Fixed 컴팩트 파우더', price: '약 59바트 (세일 매대가)', note: '휴대하기 좋은 컴팩트 파우더. 정상가·세일가는 매장별 변동 가능' },
 ];
 
 // lightbox state
