@@ -23,13 +23,13 @@ body{
   -webkit-font-smoothing:antialiased;
 }
 
-.title-row{ display:flex; align-items:center; gap:10px; flex-wrap:wrap; margin-bottom:10px; }
-.title-row h1{ font-size:22px; font-weight:800; margin:0; letter-spacing:-0.3px; flex:1; min-width:0; }
-.title-icons{ display:flex; gap:8px; }
+.title-row{ display:flex; align-items:center; gap:10px; flex-wrap:wrap; margin-bottom:18px; }
+.title-row h1{ font-size:22px; font-weight:800; margin:0; letter-spacing:-0.3px; min-width:0; }
+.title-icons{ display:flex; gap:8px; margin-left:auto; }
 .usernamebar{
   display:inline-flex; align-items:center; gap:6px;
-  margin:0 0 18px; padding:7px 14px; border-radius:9px;
-  border:1.5px solid var(--line); background:#fff;
+  margin:0; padding:3px 1px 2px; border-bottom:1.5px solid var(--ink);
+  background:transparent;
   font-family:inherit; font-size:14px; font-weight:700; color:var(--ink);
 }
 .usernamebar .unText{ cursor:pointer; }
@@ -38,7 +38,7 @@ body{
 }
 .usernamebar .editicon:hover{ opacity:1; }
 .usernamebar input[type="text"]{
-  border:none; outline:none; font:inherit; font-weight:700; color:var(--ink); width:140px; padding:0;
+  border:none; outline:none; background:transparent; font:inherit; font-weight:700; color:var(--ink); width:120px; padding:0;
 }
 .icon-toggle{
   width:34px; height:34px; border-radius:50%; border:1.5px solid var(--line); background:#fff;
@@ -256,11 +256,11 @@ body{
 
 <div class="title-row">
   <h1>🛍️ 방콕 쇼핑리스트</h1>
+  <div class="usernamebar" id="usernameBar"></div>
   <div class="title-icons">
     <button class="icon-toggle" id="editToggle" title="편집 모드">✏️</button>
   </div>
 </div>
-<div class="usernamebar" id="usernameBar"></div>
 
 <div class="toolbar">
   <div class="tabs" id="tabs">
