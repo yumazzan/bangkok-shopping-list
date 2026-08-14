@@ -113,8 +113,8 @@ function counts() {
 
 function renderTabs() {
   const c = counts();
-  const tabsEl = document.getElementById('tabs');
-  tabsEl.innerHTML = '';
+  const tabPillsEl = document.getElementById('tabPills');
+  tabPillsEl.innerHTML = '';
   ['all', ...allStoreKeys()].forEach(key => {
     const meta = key === 'all' ? STORE_META.all : metaFor(key);
     const active = currentTab === key;
@@ -129,9 +129,8 @@ function renderTabs() {
     }
     div.innerHTML = `<span>${meta.icon}</span><span>${meta.label}</span><span class="n">${c[key] || 0}</span>`;
     div.onclick = () => { currentTab = key; render(); };
-    tabsEl.appendChild(div);
+    tabPillsEl.appendChild(div);
   });
-  tabsEl.appendChild(document.getElementById('addBtn'));
 }
 
 function escapeHTML(s) { return (s || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;'); }
