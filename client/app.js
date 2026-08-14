@@ -344,22 +344,38 @@ function applyCropTransform() {
   cropImgEl.style.transform = `translate(${cropOffsetX}px, ${cropOffsetY}px)`;
 }
 
+function resetCropFit() {
+  if (!cropImgNatural) return;
+  const { w: fw, h: fh } = cropFrameSize();
+  cropMinScale = Math.max(fw / cropImgNatural.w, fh / cropImgNatural.h);
+  cropScale = cropMinScale;
+  cropOffsetX = (fw - cropImgNatural.w * cropScale) / 2;
+  cropOffsetY = (fh - cropImgNatural.h * cropScale) / 2;
+  document.getElementById('cropZoom').value = 0;
+  applyCropTransform();
+}
+
+document.querySelectorAll('.aspectBtn').forEach((btn) => {
+  btn.onclick = () => {
+    document.querySelectorAll('.aspectBtn').forEach((b) => b.classList.remove('active'));
+    btn.classList.add('active');
+    document.getElementById('cropFrame').style.aspectRatio = btn.dataset.ratio;
+    resetCropFit();
+  };
+});
+
 function openCropper(file) {
   return new Promise((resolve) => {
     cropResolve = resolve;
     document.getElementById('cropOverlay').classList.add('show');
+    document.getElementById('cropFrame').style.aspectRatio = '3/4.1';
+    document.querySelectorAll('.aspectBtn').forEach((b) => b.classList.toggle('active', b.dataset.ratio === '3/4.1'));
     const cropImgEl = document.getElementById('cropImg');
     const reader = new FileReader();
     reader.onload = (ev) => {
       cropImgEl.onload = () => {
         cropImgNatural = { w: cropImgEl.naturalWidth, h: cropImgEl.naturalHeight };
-        const { w: fw, h: fh } = cropFrameSize();
-        cropMinScale = Math.max(fw / cropImgNatural.w, fh / cropImgNatural.h);
-        cropScale = cropMinScale;
-        cropOffsetX = (fw - cropImgNatural.w * cropScale) / 2;
-        cropOffsetY = (fh - cropImgNatural.h * cropScale) / 2;
-        document.getElementById('cropZoom').value = 0;
-        applyCropTransform();
+        resetCropFit();
       };
       cropImgEl.src = ev.target.result;
     };
