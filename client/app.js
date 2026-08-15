@@ -23,9 +23,13 @@ function hashStr(s) {
 }
 
 function metaFor(key) {
-  if (STORE_META[key]) return { ...STORE_META[key], icon: customStoreIcons[key] || STORE_META[key].icon };
+  if (STORE_META[key]) return {
+    ...STORE_META[key],
+    label: customStoreLabels[key] || STORE_META[key].label,
+    icon: customStoreIcons[key] || STORE_META[key].icon,
+  };
   const c = CUSTOM_STORE_PALETTE[hashStr(key) % CUSTOM_STORE_PALETTE.length];
-  return { label: key, icon: customStoreIcons[key] || '🏷️', bg: c.bg, fg: c.fg };
+  return { label: customStoreLabels[key] || key, icon: customStoreIcons[key] || '🏷️', bg: c.bg, fg: c.fg };
 }
 
 function allStoreKeys() {
@@ -46,15 +50,48 @@ let cloneSourceItems = [];
 const UI_PREFS_KEY = `bkk-shopping-ui:${username}`;
 let siteTitle = '🛍️ 방콕 쇼핑리스트';
 let customStoreIcons = {};
+let customStoreLabels = {};
+let uiSettingsItemId = null;
+let uiPrefsSaveQueue = Promise.resolve();
 
 try {
   const prefs = JSON.parse(localStorage.getItem(UI_PREFS_KEY) || '{}');
   if (typeof prefs.title === 'string' && prefs.title.trim()) siteTitle = prefs.title.trim();
   if (prefs.icons && typeof prefs.icons === 'object') customStoreIcons = prefs.icons;
+  if (prefs.labels && typeof prefs.labels === 'object') customStoreLabels = prefs.labels;
 } catch (_) {}
 
 function saveUiPrefs() {
-  localStorage.setItem(UI_PREFS_KEY, JSON.stringify({ title: siteTitle, icons: customStoreIcons }));
+  const prefs = { title: siteTitle, icons: customStoreIcons, labels: customStoreLabels };
+  localStorage.setItem(UI_PREFS_KEY, JSON.stringify(prefs));
+  uiPrefsSaveQueue = uiPrefsSaveQueue
+    .then(() => persistUiPrefs(prefs))
+    .then(() => true)
+    .catch(() => {
+      showToast('태그 설정 저장에 실패했어. 다시 시도해줘.');
+      return false;
+    });
+  return uiPrefsSaveQueue;
+}
+
+async function persistUiPrefs(prefs) {
+  const body = {
+    store: '__settings__', name: '__ui_settings__', price: '',
+    note: JSON.stringify(prefs), img: '', images: [], want_rating: 0,
+  };
+  const res = await fetch(
+    uiSettingsItemId
+      ? apiUrl(`/api/users/${encodeURIComponent(username)}/items/${uiSettingsItemId}`)
+      : apiUrl(`/api/users/${encodeURIComponent(username)}/items`),
+    {
+      method: uiSettingsItemId ? 'PUT' : 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(body),
+    }
+  );
+  if (!res.ok) throw new Error('settings save failed');
+  const saved = await res.json();
+  uiSettingsItemId = saved.id;
 }
 
 const SINI_RECOMMENDED_ITEMS = [
@@ -203,7 +240,9 @@ async function loadCloneSource(sourceUsername, activeButton) {
   try {
     const res = await fetch(apiUrl(`/api/users/${encodeURIComponent(sourceUsername)}/items`));
     if (!res.ok) throw new Error('load failed');
-    cloneSourceItems = await res.json();
+    cloneSourceItems = (await res.json()).filter(
+      (item) => !(item.store === '__settings__' && item.name === '__ui_settings__')
+    );
     if (!cloneSourceItems.length) {
       status.textContent = '가져올 카드가 없는 사용자예요.';
       return;
@@ -277,11 +316,24 @@ async function loadItems() {
   try {
     const res = await fetch(apiUrl(`/api/users/${encodeURIComponent(username)}/items`));
     if (!res.ok) throw new Error('load failed');
-    items = await res.json();
+    const loadedItems = await res.json();
+    const settingsItem = loadedItems.find((item) => item.store === '__settings__' && item.name === '__ui_settings__');
+    uiSettingsItemId = settingsItem?.id || null;
+    if (settingsItem?.note) {
+      try {
+        const prefs = JSON.parse(settingsItem.note);
+        if (typeof prefs.title === 'string' && prefs.title.trim()) siteTitle = prefs.title.trim();
+        if (prefs.icons && typeof prefs.icons === 'object') customStoreIcons = prefs.icons;
+        if (prefs.labels && typeof prefs.labels === 'object') customStoreLabels = prefs.labels;
+        localStorage.setItem(UI_PREFS_KEY, JSON.stringify({ title: siteTitle, icons: customStoreIcons, labels: customStoreLabels }));
+      } catch (_) {}
+    }
+    items = loadedItems.filter((item) => !(item.store === '__settings__' && item.name === '__ui_settings__'));
   } catch (e) {
     showToast('불러오기에 실패했어. 서버가 깨어나는 중일 수 있어 (최대 1분).');
     items = [];
   }
+  renderUsernameBar();
   render();
 }
 
@@ -322,9 +374,10 @@ function counts() {
 
 function renderTabs() {
   const c = counts();
+  if (currentTab !== 'all' && !c[currentTab]) currentTab = 'all';
   const tabPillsEl = document.getElementById('tabPills');
   tabPillsEl.innerHTML = '';
-  ['all', ...allStoreKeys()].forEach(key => {
+  ['all', ...allStoreKeys().filter((key) => (c[key] || 0) > 0)].forEach(key => {
     const meta = metaFor(key);
     const active = currentTab === key;
     const div = document.createElement('div');
@@ -337,12 +390,12 @@ function renderTabs() {
       div.style.color = active ? '#fff' : meta.fg;
     }
     div.innerHTML = `${editMode
-      ? `<button class="tab-icon-edit" type="button" title="아이콘 변경">${escapeHTML(meta.icon)}</button>`
+      ? `<button class="tab-icon-edit" type="button" title="태그 이름과 아이콘 변경">${escapeHTML(meta.icon)}</button>`
       : `<span>${escapeHTML(meta.icon)}</span>`}<span>${escapeHTML(meta.label)}</span><span class="n">${c[key] || 0}</span>`;
     if (editMode) {
       div.querySelector('.tab-icon-edit').onclick = (event) => {
         event.stopPropagation();
-        changeStoreIcon(key, meta.icon);
+        changeStoreTag(key, meta);
       };
     }
     div.onclick = () => { currentTab = key; render(); };
@@ -448,7 +501,7 @@ async function saveHeaderEdits() {
       return false;
     }
     if (!res.ok) throw new Error('rename failed');
-    localStorage.setItem(`bkk-shopping-ui:${newUsername}`, JSON.stringify({ title: siteTitle, icons: customStoreIcons }));
+    localStorage.setItem(`bkk-shopping-ui:${newUsername}`, JSON.stringify({ title: siteTitle, icons: customStoreIcons, labels: customStoreLabels }));
     window.location.href = 'list.html?user=' + encodeURIComponent(newUsername);
     return false;
   } catch (e) {
@@ -457,14 +510,20 @@ async function saveHeaderEdits() {
   }
 }
 
-function changeStoreIcon(key, currentIcon) {
-  const next = window.prompt('이 카테고리에 사용할 아이콘을 입력해줘.', currentIcon);
-  if (next === null) return;
-  const icon = next.trim();
+async function changeStoreTag(key, currentMeta) {
+  const nextIcon = window.prompt('이 태그에 사용할 아이콘을 입력해줘.', currentMeta.icon);
+  if (nextIcon === null) return;
+  const icon = nextIcon.trim();
   if (!icon) { showToast('아이콘을 입력해줘.'); return; }
+  const nextLabel = window.prompt('태그 이름을 입력해줘.', currentMeta.label);
+  if (nextLabel === null) return;
+  const label = nextLabel.trim();
+  if (!label) { showToast('태그 이름을 입력해줘.'); return; }
   customStoreIcons[key] = icon.slice(0, 8);
-  saveUiPrefs();
+  customStoreLabels[key] = label.slice(0, 30);
+  const saved = await saveUiPrefs();
   render();
+  if (saved) showToast('태그 설정을 저장했어.');
 }
 
 // ---------- lightbox ----------
