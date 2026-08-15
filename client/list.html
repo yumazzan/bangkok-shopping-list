@@ -224,6 +224,15 @@ body{
 }
 .confirmBox p{ margin:0 0 16px; font-size:14px; line-height:1.5; }
 .confirmBtns{ display:flex; gap:8px; justify-content:flex-end; }
+.tagEditBox h2{ margin:0 0 16px; font-size:18px; }
+.tagEditFields{ display:grid; grid-template-columns:72px 1fr; gap:10px; margin-bottom:16px; }
+.tagEditFields label{ display:flex; flex-direction:column; gap:6px; color:var(--sub); font-size:11px; font-weight:700; }
+.tagEditFields input{
+  width:100%; border:1.5px solid var(--line); border-radius:8px; padding:9px 10px;
+  outline:none; background:#fff; color:var(--ink); font:inherit; font-size:14px;
+}
+.tagEditFields input:focus{ border-color:var(--ink); }
+.tagEditFields .tagIconInput{ font-size:20px; text-align:center; }
 
 .cloneOverlay{
   position:fixed; inset:0; background:rgba(0,0,0,0.58); display:flex;
@@ -316,6 +325,6 @@ body{
 </div>
 
 <script src="config.js?v=8"></script>
-<script src="app.js?v=15"></script>
+<script src="app.js?v=16"></script>
 </body>
 </html>
