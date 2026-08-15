@@ -278,11 +278,6 @@ async function loadItems() {
     const res = await fetch(apiUrl(`/api/users/${encodeURIComponent(username)}/items`));
     if (!res.ok) throw new Error('load failed');
     items = await res.json();
-    if (username === '시니' && !loadItems._siniUpdatesApplied) {
-      loadItems._siniUpdatesApplied = true;
-      const changed = await applySiniUpdates();
-      if (changed) return loadItems();
-    }
   } catch (e) {
     showToast('불러오기에 실패했어. 서버가 깨어나는 중일 수 있어 (최대 1분).');
     items = [];
