@@ -785,6 +785,42 @@ function deleteFromLightbox() {
   deleteItem(id);
 }
 
+async function duplicateFromLightbox() {
+  if (!lbItem || lbIsNew) return;
+  const source = lbItem;
+  const duplicateBtn = document.getElementById('lb-duplicate-btn');
+  if (duplicateBtn) {
+    duplicateBtn.disabled = true;
+    duplicateBtn.textContent = '복제 중...';
+  }
+
+  try {
+    const res = await fetch(apiUrl(`/api/users/${encodeURIComponent(username)}/items`), {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        store: source.store,
+        name: source.name,
+        price: source.price || '',
+        note: source.note || '',
+        img: source.img || '',
+        images: source.images || [],
+        want_rating: source.want_rating || 0,
+      }),
+    });
+    if (!res.ok) throw new Error('duplicate failed');
+    closeLightbox();
+    await loadItems();
+    showToast('카드를 복제했어.');
+  } catch (e) {
+    showToast('카드 복제에 실패했어. 다시 시도해줘.');
+    if (duplicateBtn) {
+      duplicateBtn.disabled = false;
+      duplicateBtn.textContent = '카드 복제';
+    }
+  }
+}
+
 function renderLightbox() {
   const el = document.getElementById('lightboxInner');
   if (!lbItem) { el.innerHTML = ''; return; }
@@ -816,6 +852,7 @@ function renderLightbox() {
         <div class="note">${escapeHTML(lbItem.note)}</div>
         <div class="lightbox-actions">
           <button class="btn primary" onclick="openLightboxForEdit('${lbItem.id}')">수정</button>
+          <button class="btn" id="lb-duplicate-btn" onclick="duplicateFromLightbox()">카드 복제</button>
           <button class="btn danger" onclick="deleteFromLightbox()">삭제</button>
         </div>
       </div>
