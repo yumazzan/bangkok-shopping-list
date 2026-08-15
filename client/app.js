@@ -510,20 +510,60 @@ async function saveHeaderEdits() {
   }
 }
 
-async function changeStoreTag(key, currentMeta) {
-  const nextIcon = window.prompt('이 태그에 사용할 아이콘을 입력해줘.', currentMeta.icon);
-  if (nextIcon === null) return;
-  const icon = nextIcon.trim();
-  if (!icon) { showToast('아이콘을 입력해줘.'); return; }
-  const nextLabel = window.prompt('태그 이름을 입력해줘.', currentMeta.label);
-  if (nextLabel === null) return;
-  const label = nextLabel.trim();
-  if (!label) { showToast('태그 이름을 입력해줘.'); return; }
-  customStoreIcons[key] = icon.slice(0, 8);
-  customStoreLabels[key] = label.slice(0, 30);
-  const saved = await saveUiPrefs();
-  render();
-  if (saved) showToast('태그 설정을 저장했어.');
+function changeStoreTag(key, currentMeta) {
+  document.getElementById('tagEditOverlay')?.remove();
+  const overlay = document.createElement('div');
+  overlay.className = 'confirmOverlay';
+  overlay.id = 'tagEditOverlay';
+  overlay.innerHTML = `
+    <div class="confirmBox tagEditBox">
+      <h2>태그 수정</h2>
+      <div class="tagEditFields">
+        <label>아이콘
+          <input class="tagIconInput" id="tagIconInput" value="${escapeAttr(currentMeta.icon)}" maxlength="8">
+        </label>
+        <label>태그 이름
+          <input id="tagLabelInput" value="${escapeAttr(currentMeta.label)}" maxlength="30">
+        </label>
+      </div>
+      <div class="confirmBtns">
+        <button class="btn" type="button" id="tagEditCancel">취소</button>
+        <button class="btn primary" type="button" id="tagEditSave">저장</button>
+      </div>
+    </div>`;
+  document.body.appendChild(overlay);
+  const iconInput = document.getElementById('tagIconInput');
+  const labelInput = document.getElementById('tagLabelInput');
+  const saveBtn = document.getElementById('tagEditSave');
+  const close = () => overlay.remove();
+
+  overlay.onclick = (event) => { if (event.target === overlay) close(); };
+  document.getElementById('tagEditCancel').onclick = close;
+  saveBtn.onclick = async () => {
+    const icon = iconInput.value.trim();
+    const label = labelInput.value.trim();
+    if (!icon) { showToast('아이콘을 입력해줘.'); iconInput.focus(); return; }
+    if (!label) { showToast('태그 이름을 입력해줘.'); labelInput.focus(); return; }
+    saveBtn.disabled = true;
+    saveBtn.textContent = '저장 중...';
+    customStoreIcons[key] = icon.slice(0, 8);
+    customStoreLabels[key] = label.slice(0, 30);
+    const saved = await saveUiPrefs();
+    if (!saved) {
+      saveBtn.disabled = false;
+      saveBtn.textContent = '저장';
+      return;
+    }
+    close();
+    render();
+    showToast('태그 이름과 아이콘을 저장했어.');
+  };
+  [iconInput, labelInput].forEach((input) => input.addEventListener('keydown', (event) => {
+    if (event.key === 'Enter') saveBtn.click();
+    if (event.key === 'Escape') close();
+  }));
+  labelInput.focus();
+  labelInput.select();
 }
 
 // ---------- lightbox ----------
