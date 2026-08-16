@@ -933,15 +933,11 @@ async function duplicateFromLightbox() {
 
 async function shareFromLightbox() {
   if (!lbItem || lbIsNew) return;
-  const shareUrl = window.location.protocol === 'file:'
-    ? new URL('https://bangkok-shopping-list.vercel.app/list.html')
-    : new URL(window.location.href);
-  shareUrl.searchParams.set('user', username);
-  shareUrl.searchParams.set('item', lbItem.id);
+  const shareUrl = apiUrl(`/share/${encodeURIComponent(username)}/${encodeURIComponent(lbItem.id)}`);
   const shareData = {
     title: lbItem.name,
     text: [lbItem.name, lbItem.price].filter(Boolean).join(' · '),
-    url: shareUrl.toString(),
+    url: shareUrl,
   };
 
   try {
@@ -949,13 +945,13 @@ async function shareFromLightbox() {
       await navigator.share(shareData);
       return;
     }
-    await navigator.clipboard.writeText(shareData.url);
+    await navigator.clipboard.writeText(shareUrl);
     showToast('상품 링크를 복사했어.');
   } catch (error) {
     if (error?.name === 'AbortError') return;
     try {
       const textarea = document.createElement('textarea');
-      textarea.value = shareData.url;
+      textarea.value = shareUrl;
       textarea.style.position = 'fixed';
       textarea.style.opacity = '0';
       document.body.appendChild(textarea);
