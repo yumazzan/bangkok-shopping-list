@@ -209,26 +209,27 @@ async function loadCloneUsers() {
   const status = document.getElementById('cloneStatus');
   const usersEl = document.getElementById('cloneUsers');
   try {
-    const res = await fetch(apiUrl('/api/users'));
+    const res = await fetch(apiUrl('/api/user-profiles'));
     if (!res.ok) throw new Error('load failed');
-    const users = (await res.json()).filter((name) => name !== username);
+    const users = (await res.json()).filter((profile) => profile.username !== username);
     if (!users.length) {
       status.textContent = '가져올 수 있는 다른 사용자가 아직 없어요.';
       return;
     }
     status.textContent = '가져올 사용자를 선택해줘.';
-    usersEl.innerHTML = users.map((name, index) =>
-      `<button type="button" class="cloneUser" data-index="${index}">${escapeHTML(name)}</button>`
+    usersEl.innerHTML = users.map((profile, index) =>
+      `<button type="button" class="cloneUser" data-index="${index}">${escapeHTML(profile.displayName)}</button>`
     ).join('');
     usersEl.querySelectorAll('.cloneUser').forEach((button) => {
-      button.onclick = () => loadCloneSource(users[Number(button.dataset.index)], button);
+      const profile = users[Number(button.dataset.index)];
+      button.onclick = () => loadCloneSource(profile.username, profile.displayName, button);
     });
   } catch (e) {
     status.textContent = '사용자 목록을 불러오지 못했어. 잠시 후 다시 시도해줘.';
   }
 }
 
-async function loadCloneSource(sourceUsername, activeButton) {
+async function loadCloneSource(sourceUsername, sourceDisplayName, activeButton) {
   const status = document.getElementById('cloneStatus');
   const list = document.getElementById('cloneList');
   const tools = document.getElementById('cloneTools');
@@ -251,7 +252,7 @@ async function loadCloneSource(sourceUsername, activeButton) {
       status.textContent = '가져올 카드가 없는 사용자예요.';
       return;
     }
-    status.textContent = `${sourceUsername}님의 카드`;
+    status.textContent = `${sourceDisplayName}님의 카드`;
     tools.style.display = 'flex';
     document.getElementById('cloneSelectAll').checked = false;
     list.innerHTML = cloneSourceItems.map((item, index) => `
