@@ -15,6 +15,7 @@ if (!SUPABASE_URL || !SUPABASE_SERVICE_KEY) {
 const supabase = createClient(SUPABASE_URL, SUPABASE_SERVICE_KEY);
 
 const app = express();
+app.set('trust proxy', 1);
 app.use(cors());
 app.use(express.json({ limit: '8mb' }));
 
@@ -25,6 +26,71 @@ function normalizeUsername(raw) {
 }
 
 app.get('/health', (req, res) => res.json({ ok: true }));
+
+function escapeHtml(value) {
+  return String(value || '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
+
+async function findOwnedItem(username, id, fields = '*') {
+  return supabase
+    .from('shopping_items')
+    .select(fields)
+    .eq('id', id)
+    .eq('username', username)
+    .single();
+}
+
+// Public image used by messenger link-preview crawlers.
+app.get('/share/:username/:id/image', async (req, res) => {
+  const username = normalizeUsername(req.params.username);
+  if (!username) return res.status(400).end();
+  const { data, error } = await findOwnedItem(username, req.params.id, 'img,images');
+  if (error || !data) return res.status(404).end();
+  const source = data.img || (Array.isArray(data.images) ? data.images[0] : '');
+  const match = /^data:(image\/(?:jpeg|png|webp|gif));base64,([A-Za-z0-9+/=\s]+)$/.exec(source || '');
+  if (!match) return res.status(404).end();
+  res.set('Cache-Control', 'public, max-age=86400');
+  res.type(match[1]).send(Buffer.from(match[2], 'base64'));
+});
+
+// Share page supplies Open Graph metadata, then sends people to the product popup.
+app.get('/share/:username/:id', async (req, res) => {
+  const username = normalizeUsername(req.params.username);
+  if (!username) return res.status(400).send('Invalid user');
+  const { data: item, error } = await findOwnedItem(username, req.params.id, 'id,name,price,note,img,images');
+  if (error || !item) return res.status(404).send('상품을 찾을 수 없습니다.');
+
+  const targetUrl = `https://bangkok-shopping-list.vercel.app/list.html?user=${encodeURIComponent(username)}&item=${encodeURIComponent(item.id)}`;
+  const shareUrl = `${req.protocol}://${req.get('host')}${req.originalUrl}`;
+  const hasImage = Boolean(item.img || (Array.isArray(item.images) && item.images[0]));
+  const imageUrl = `${req.protocol}://${req.get('host')}/share/${encodeURIComponent(username)}/${encodeURIComponent(item.id)}/image`;
+  const description = [item.price, item.note].filter(Boolean).join(' · ').slice(0, 180) || '방콕 쇼핑리스트 상품';
+  const imageMeta = hasImage ? `
+    <meta property="og:image" content="${escapeHtml(imageUrl)}">
+    <meta property="og:image:width" content="720">
+    <meta property="og:image:height" content="984">
+    <meta name="twitter:card" content="summary_large_image">` : '<meta name="twitter:card" content="summary">';
+
+  res.type('html').send(`<!doctype html>
+<html lang="ko"><head><meta charset="utf-8">
+  <title>${escapeHtml(item.name)}</title>
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="${escapeHtml(item.name)}">
+  <meta property="og:description" content="${escapeHtml(description)}">
+  <meta property="og:url" content="${escapeHtml(shareUrl)}">${imageMeta}
+  <meta name="twitter:title" content="${escapeHtml(item.name)}">
+  <meta name="twitter:description" content="${escapeHtml(description)}">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+</head><body>
+  <p><a href="${escapeHtml(targetUrl)}">방콕 쇼핑리스트에서 상품 보기</a></p>
+  <script>window.location.replace(${JSON.stringify(targetUrl)});</script>
+</body></html>`);
+});
 
 // list all usernames that have at least one item
 app.get('/api/users', async (req, res) => {
