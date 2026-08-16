@@ -40,6 +40,7 @@ function allStoreKeys() {
 
 const params = new URLSearchParams(window.location.search);
 const username = (params.get('user') || '').trim();
+const sharedItemId = (params.get('item') || '').trim();
 if (!username) {
   window.location.href = 'index.html';
 }
@@ -54,6 +55,7 @@ let customStoreIcons = {};
 let customStoreLabels = {};
 let uiSettingsItemId = null;
 let uiPrefsSaveQueue = Promise.resolve();
+let sharedItemOpened = false;
 
 try {
   const prefs = JSON.parse(localStorage.getItem(UI_PREFS_KEY) || '{}');
@@ -338,6 +340,10 @@ async function loadItems() {
   }
   renderUsernameBar();
   render();
+  if (sharedItemId && !sharedItemOpened && items.some((item) => item.id === sharedItemId)) {
+    sharedItemOpened = true;
+    openLightbox(sharedItemId);
+  }
 }
 
 async function applySiniUpdates() {
@@ -597,6 +603,11 @@ function closeLightbox() {
   lbEditing = false;
   lbWorkingImg = null;
   lbWorkingImages = null;
+  if (window.location.protocol !== 'file:' && window.location.search.includes('item=')) {
+    const cleanUrl = new URL(window.location.href);
+    cleanUrl.searchParams.delete('item');
+    window.history.replaceState({}, '', cleanUrl);
+  }
 }
 
 function currentGallery() {
@@ -781,6 +792,7 @@ function preserveLightboxFormValues() {
 }
 
 function removeLightboxPhoto(index) {
+  preserveLightboxFormValues();
   const gallery = currentGallery();
   if (gallery.length <= 1) { showToast('사진이 최소 1장은 있어야 해.'); return; }
   if (index === 0) {
@@ -789,6 +801,18 @@ function removeLightboxPhoto(index) {
     lbWorkingImages.splice(index - 1, 1);
   }
   lbSlide = Math.min(lbSlide, currentGallery().length - 1);
+  renderLightbox();
+}
+
+function moveLightboxPhoto(index, delta) {
+  preserveLightboxFormValues();
+  const gallery = currentGallery();
+  const target = index + delta;
+  if (target < 0 || target >= gallery.length) return;
+  [gallery[index], gallery[target]] = [gallery[target], gallery[index]];
+  lbWorkingImg = gallery[0] || '';
+  lbWorkingImages = gallery.slice(1);
+  lbSlide = target;
   renderLightbox();
 }
 
@@ -907,6 +931,44 @@ async function duplicateFromLightbox() {
   }
 }
 
+async function shareFromLightbox() {
+  if (!lbItem || lbIsNew) return;
+  const shareUrl = window.location.protocol === 'file:'
+    ? new URL('https://bangkok-shopping-list.vercel.app/list.html')
+    : new URL(window.location.href);
+  shareUrl.searchParams.set('user', username);
+  shareUrl.searchParams.set('item', lbItem.id);
+  const shareData = {
+    title: lbItem.name,
+    text: [lbItem.name, lbItem.price].filter(Boolean).join(' · '),
+    url: shareUrl.toString(),
+  };
+
+  try {
+    if (navigator.share) {
+      await navigator.share(shareData);
+      return;
+    }
+    await navigator.clipboard.writeText(shareData.url);
+    showToast('상품 링크를 복사했어.');
+  } catch (error) {
+    if (error?.name === 'AbortError') return;
+    try {
+      const textarea = document.createElement('textarea');
+      textarea.value = shareData.url;
+      textarea.style.position = 'fixed';
+      textarea.style.opacity = '0';
+      document.body.appendChild(textarea);
+      textarea.select();
+      document.execCommand('copy');
+      textarea.remove();
+      showToast('상품 링크를 복사했어.');
+    } catch (_) {
+      showToast('공유에 실패했어. 다시 시도해줘.');
+    }
+  }
+}
+
 function renderLightbox() {
   const el = document.getElementById('lightboxInner');
   if (!lbItem) { el.innerHTML = ''; return; }
@@ -939,6 +1001,7 @@ function renderLightbox() {
         <div class="lightbox-actions">
           <button class="btn primary" onclick="openLightboxForEdit('${lbItem.id}')">수정</button>
           <button class="btn" id="lb-duplicate-btn" onclick="duplicateFromLightbox()">카드 복제</button>
+          <button class="btn" onclick="shareFromLightbox()">공유하기</button>
           <button class="btn danger" onclick="deleteFromLightbox()">삭제</button>
         </div>
       </div>
@@ -956,6 +1019,8 @@ function renderLightbox() {
     <div class="thumbwrap">
       <img src="${src}" alt="">
       <button class="rm" onclick="removeLightboxPhoto(${i})" title="삭제">✕</button>
+      <button class="move prev" onclick="moveLightboxPhoto(${i}, -1)" title="앞으로 이동" ${i === 0 ? 'disabled' : ''}>‹</button>
+      <button class="move next" onclick="moveLightboxPhoto(${i}, 1)" title="뒤로 이동" ${i === gallery.length - 1 ? 'disabled' : ''}>›</button>
     </div>
   `).join('');
 
