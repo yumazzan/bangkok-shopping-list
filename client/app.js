@@ -926,7 +926,7 @@ async function duplicateFromLightbox() {
     showToast('카드 복제에 실패했어. 다시 시도해줘.');
     if (duplicateBtn) {
       duplicateBtn.disabled = false;
-      duplicateBtn.textContent = '카드 복제';
+      duplicateBtn.textContent = '복제';
     }
   }
 }
@@ -999,10 +999,12 @@ function renderLightbox() {
         </div>
         <div class="note">${escapeHTML(lbItem.note)}</div>
         <div class="lightbox-actions">
-          <button class="btn primary" onclick="openLightboxForEdit('${lbItem.id}')">수정</button>
-          <button class="btn" id="lb-duplicate-btn" onclick="duplicateFromLightbox()">카드 복제</button>
-          <button class="btn" onclick="shareFromLightbox()">공유하기</button>
-          <button class="btn danger" onclick="deleteFromLightbox()">삭제</button>
+          <div class="lightbox-actions-left">
+            <button class="btn primary" onclick="openLightboxForEdit('${lbItem.id}')">수정</button>
+            <button class="btn" id="lb-duplicate-btn" onclick="duplicateFromLightbox()">복제</button>
+            <button class="btn danger" onclick="deleteFromLightbox()">삭제</button>
+          </div>
+          <button class="share-icon-btn" onclick="shareFromLightbox()" title="공유하기" aria-label="공유하기">🔗</button>
         </div>
       </div>
     `;
