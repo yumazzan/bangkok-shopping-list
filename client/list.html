@@ -194,7 +194,14 @@ body{
 .lightbox-info .price{ font-size:14px; font-weight:600; color:#b8860b; }
 .lightbox-info .rating{ font-size:14px; letter-spacing:2px; color:#b8860b; }
 .lightbox-info .note{ font-size:13px; color:var(--sub); line-height:1.6; }
-.lightbox-actions{ display:flex; gap:8px; margin-top:14px; flex-wrap:wrap; }
+.lightbox-actions{ display:flex; align-items:center; justify-content:space-between; gap:12px; margin-top:14px; }
+.lightbox-actions-left{ display:flex; align-items:center; gap:8px; flex-wrap:wrap; }
+.share-icon-btn{
+  flex:0 0 auto; width:38px; height:38px; padding:0; border:1.5px solid var(--line);
+  border-radius:50%; background:#fff; color:var(--ink); cursor:pointer; font-size:17px;
+  display:flex; align-items:center; justify-content:center;
+}
+.share-icon-btn:hover{ background:#f4f4f4; }
 .lightbox-thumbs{ display:flex; gap:6px; flex-wrap:wrap; margin-top:6px; }
 .lightbox-thumbs .thumbwrap{ position:relative; width:60px; height:60px; border-radius:6px; overflow:hidden; background:#eee; }
 .lightbox-thumbs img{ width:100%; height:100%; object-fit:cover; display:block; }
@@ -332,6 +339,6 @@ body{
 </div>
 
 <script src="config.js?v=8"></script>
-<script src="app.js?v=18"></script>
+<script src="app.js?v=19"></script>
 </body>
 </html>
