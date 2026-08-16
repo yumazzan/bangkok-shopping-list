@@ -104,6 +104,34 @@ app.get('/api/users', async (req, res) => {
   res.json(usernames);
 });
 
+// User-facing profile data. The stable username remains the URL/data key.
+app.get('/api/user-profiles', async (req, res) => {
+  const { data, error } = await supabase
+    .from('shopping_items')
+    .select('username,store,name,note')
+    .order('username', { ascending: true });
+
+  if (error) return res.status(500).json({ error: error.message });
+  const profiles = new Map();
+  for (const row of data || []) {
+    if (!profiles.has(row.username)) {
+      profiles.set(row.username, {
+        username: row.username,
+        displayName: row.username,
+        title: '🛍️ 방콕 쇼핑리스트',
+      });
+    }
+    if (row.store !== '__settings__' || row.name !== '__ui_settings__' || !row.note) continue;
+    try {
+      const prefs = JSON.parse(row.note);
+      const profile = profiles.get(row.username);
+      if (typeof prefs.displayName === 'string' && prefs.displayName.trim()) profile.displayName = prefs.displayName.trim();
+      if (typeof prefs.title === 'string' && prefs.title.trim()) profile.title = prefs.title.trim();
+    } catch (_) {}
+  }
+  res.json([...profiles.values()].sort((a, b) => a.displayName.localeCompare(b.displayName, 'ko')));
+});
+
 // rename a user (moves all their items to the new username)
 app.post('/api/users/:username/rename', async (req, res) => {
   const username = normalizeUsername(req.params.username);
