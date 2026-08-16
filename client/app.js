@@ -49,6 +49,7 @@ let editMode = false;
 let cloneSourceItems = [];
 const UI_PREFS_KEY = `bkk-shopping-ui:${username}`;
 let siteTitle = '🛍️ 방콕 쇼핑리스트';
+let displayName = username;
 let customStoreIcons = {};
 let customStoreLabels = {};
 let uiSettingsItemId = null;
@@ -57,12 +58,13 @@ let uiPrefsSaveQueue = Promise.resolve();
 try {
   const prefs = JSON.parse(localStorage.getItem(UI_PREFS_KEY) || '{}');
   if (typeof prefs.title === 'string' && prefs.title.trim()) siteTitle = prefs.title.trim();
+  if (typeof prefs.displayName === 'string' && prefs.displayName.trim()) displayName = prefs.displayName.trim();
   if (prefs.icons && typeof prefs.icons === 'object') customStoreIcons = prefs.icons;
   if (prefs.labels && typeof prefs.labels === 'object') customStoreLabels = prefs.labels;
 } catch (_) {}
 
 function saveUiPrefs() {
-  const prefs = { title: siteTitle, icons: customStoreIcons, labels: customStoreLabels };
+  const prefs = { title: siteTitle, displayName, icons: customStoreIcons, labels: customStoreLabels };
   localStorage.setItem(UI_PREFS_KEY, JSON.stringify(prefs));
   uiPrefsSaveQueue = uiPrefsSaveQueue
     .then(() => persistUiPrefs(prefs))
@@ -323,9 +325,10 @@ async function loadItems() {
       try {
         const prefs = JSON.parse(settingsItem.note);
         if (typeof prefs.title === 'string' && prefs.title.trim()) siteTitle = prefs.title.trim();
+        if (typeof prefs.displayName === 'string' && prefs.displayName.trim()) displayName = prefs.displayName.trim();
         if (prefs.icons && typeof prefs.icons === 'object') customStoreIcons = prefs.icons;
         if (prefs.labels && typeof prefs.labels === 'object') customStoreLabels = prefs.labels;
-        localStorage.setItem(UI_PREFS_KEY, JSON.stringify({ title: siteTitle, icons: customStoreIcons, labels: customStoreLabels }));
+        localStorage.setItem(UI_PREFS_KEY, JSON.stringify({ title: siteTitle, displayName, icons: customStoreIcons, labels: customStoreLabels }));
       } catch (_) {}
     }
     items = loadedItems.filter((item) => !(item.store === '__settings__' && item.name === '__ui_settings__'));
@@ -467,8 +470,8 @@ async function deleteItem(id) {
 function renderUsernameBar() {
   const bar = document.getElementById('usernameBar');
   bar.innerHTML = editMode
-    ? `<input type="text" id="unInput" value="${escapeAttr(username)}" maxlength="40" aria-label="닉네임">`
-    : `<span class="unText">${escapeHTML(username)}</span>`;
+    ? `<input type="text" id="unInput" value="${escapeAttr(displayName)}" maxlength="40" aria-label="닉네임">`
+    : `<span class="unText">${escapeHTML(displayName)}</span>`;
 
   const title = document.getElementById('siteTitle');
   if (editMode) {
@@ -482,32 +485,16 @@ async function saveHeaderEdits() {
   const titleInput = document.getElementById('titleEditInput');
   const input = document.getElementById('unInput');
   const newTitle = titleInput.value.trim();
-  const newUsername = input.value.trim();
+  const newDisplayName = input.value.trim();
   if (!newTitle) { showToast('제목을 입력해줘.'); return false; }
-  if (!newUsername) { showToast('이름을 입력해줘.'); return; }
-  if (newUsername.length > 40) { showToast('이름이 너무 길어요.'); return; }
+  if (!newDisplayName) { showToast('이름을 입력해줘.'); return false; }
+  if (newDisplayName.length > 40) { showToast('이름이 너무 길어요.'); return false; }
   siteTitle = newTitle;
-  saveUiPrefs();
-  if (newUsername === username) return true;
-
-  try {
-    const res = await fetch(apiUrl(`/api/users/${encodeURIComponent(username)}/rename`), {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ newUsername }),
-    });
-    if (res.status === 409) {
-      showToast('이미 사용 중인 이름이에요. 다른 이름으로 해줘.');
-      return false;
-    }
-    if (!res.ok) throw new Error('rename failed');
-    localStorage.setItem(`bkk-shopping-ui:${newUsername}`, JSON.stringify({ title: siteTitle, icons: customStoreIcons, labels: customStoreLabels }));
-    window.location.href = 'list.html?user=' + encodeURIComponent(newUsername);
-    return false;
-  } catch (e) {
-    showToast('이름 변경에 실패했어. 다시 시도해줘.');
-    return false;
-  }
+  displayName = newDisplayName;
+  const saved = await saveUiPrefs();
+  if (!saved) return false;
+  showToast('이름을 저장했어. URL과 상품은 그대로 유지돼.');
+  return true;
 }
 
 function changeStoreTag(key, currentMeta) {
