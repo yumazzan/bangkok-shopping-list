@@ -56,6 +56,9 @@ let customStoreLabels = {};
 let uiSettingsItemId = null;
 let uiPrefsSaveQueue = Promise.resolve();
 let sharedItemOpened = false;
+let purchasedItemIds = new Set();
+let unpurchasedOnly = false;
+const ITEMS_CACHE_NAME = 'bangkok-shopping-items-v1';
 
 try {
   const prefs = JSON.parse(localStorage.getItem(UI_PREFS_KEY) || '{}');
@@ -63,16 +66,23 @@ try {
   if (typeof prefs.displayName === 'string' && prefs.displayName.trim()) displayName = prefs.displayName.trim();
   if (prefs.icons && typeof prefs.icons === 'object') customStoreIcons = prefs.icons;
   if (prefs.labels && typeof prefs.labels === 'object') customStoreLabels = prefs.labels;
+  if (Array.isArray(prefs.purchased)) purchasedItemIds = new Set(prefs.purchased);
 } catch (_) {}
 
 function saveUiPrefs() {
-  const prefs = { title: siteTitle, displayName, icons: customStoreIcons, labels: customStoreLabels };
+  const prefs = {
+    title: siteTitle,
+    displayName,
+    icons: customStoreIcons,
+    labels: customStoreLabels,
+    purchased: [...purchasedItemIds],
+  };
   localStorage.setItem(UI_PREFS_KEY, JSON.stringify(prefs));
   uiPrefsSaveQueue = uiPrefsSaveQueue
     .then(() => persistUiPrefs(prefs))
     .then(() => true)
     .catch(() => {
-      showToast('태그 설정 저장에 실패했어. 다시 시도해줘.');
+      showToast('설정 저장에 실패했어. 다시 시도해줘.');
       return false;
     });
   return uiPrefsSaveQueue;
@@ -317,34 +327,80 @@ async function cloneSelectedCards() {
   showToast(`${copied}개 카드를 가져왔어${skippedText}.`);
 }
 
-async function loadItems() {
-  try {
-    const res = await fetch(apiUrl(`/api/users/${encodeURIComponent(username)}/items`));
-    if (!res.ok) throw new Error('load failed');
-    const loadedItems = await res.json();
-    const settingsItem = loadedItems.find((item) => item.store === '__settings__' && item.name === '__ui_settings__');
-    uiSettingsItemId = settingsItem?.id || null;
-    if (settingsItem?.note) {
-      try {
-        const prefs = JSON.parse(settingsItem.note);
-        if (typeof prefs.title === 'string' && prefs.title.trim()) siteTitle = prefs.title.trim();
-        if (typeof prefs.displayName === 'string' && prefs.displayName.trim()) displayName = prefs.displayName.trim();
-        if (prefs.icons && typeof prefs.icons === 'object') customStoreIcons = prefs.icons;
-        if (prefs.labels && typeof prefs.labels === 'object') customStoreLabels = prefs.labels;
-        localStorage.setItem(UI_PREFS_KEY, JSON.stringify({ title: siteTitle, displayName, icons: customStoreIcons, labels: customStoreLabels }));
-      } catch (_) {}
-    }
-    items = loadedItems.filter((item) => !(item.store === '__settings__' && item.name === '__ui_settings__'));
-  } catch (e) {
-    showToast('불러오기에 실패했어. 서버가 깨어나는 중일 수 있어 (최대 1분).');
-    items = [];
+function applyLoadedItems(loadedItems, applyServerPrefs = true) {
+  const settingsItem = loadedItems.find((item) => item.store === '__settings__' && item.name === '__ui_settings__');
+  uiSettingsItemId = settingsItem?.id || uiSettingsItemId;
+  if (applyServerPrefs && settingsItem?.note) {
+    try {
+      const prefs = JSON.parse(settingsItem.note);
+      if (typeof prefs.title === 'string' && prefs.title.trim()) siteTitle = prefs.title.trim();
+      if (typeof prefs.displayName === 'string' && prefs.displayName.trim()) displayName = prefs.displayName.trim();
+      if (prefs.icons && typeof prefs.icons === 'object') customStoreIcons = prefs.icons;
+      if (prefs.labels && typeof prefs.labels === 'object') customStoreLabels = prefs.labels;
+      if (Array.isArray(prefs.purchased)) purchasedItemIds = new Set(prefs.purchased);
+      localStorage.setItem(UI_PREFS_KEY, JSON.stringify({
+        title: siteTitle, displayName, icons: customStoreIcons,
+        labels: customStoreLabels, purchased: [...purchasedItemIds],
+      }));
+    } catch (_) {}
   }
+  items = loadedItems.filter((item) => !(item.store === '__settings__' && item.name === '__ui_settings__'));
+}
+
+async function readItemsCache() {
+  if (!('caches' in window)) return null;
+  try {
+    const cache = await caches.open(ITEMS_CACHE_NAME);
+    const response = await cache.match(apiUrl(`/api/users/${encodeURIComponent(username)}/items`));
+    return response ? response.json() : null;
+  } catch (_) {
+    return null;
+  }
+}
+
+async function writeItemsCache(loadedItems) {
+  if (!('caches' in window)) return;
+  try {
+    const cache = await caches.open(ITEMS_CACHE_NAME);
+    const response = new Response(JSON.stringify(loadedItems), {
+      headers: { 'Content-Type': 'application/json' },
+    });
+    await cache.put(apiUrl(`/api/users/${encodeURIComponent(username)}/items`), response);
+  } catch (_) {}
+}
+
+function finishItemsRender() {
   renderUsernameBar();
   render();
   if (sharedItemId && !sharedItemOpened && items.some((item) => item.id === sharedItemId)) {
     sharedItemOpened = true;
     openLightbox(sharedItemId);
   }
+}
+
+async function loadItems(preferCache = false) {
+  let showedCachedItems = false;
+  if (preferCache) {
+    const cachedItems = await readItemsCache();
+    if (Array.isArray(cachedItems) && cachedItems.length) {
+      applyLoadedItems(cachedItems, false);
+      finishItemsRender();
+      showedCachedItems = true;
+    }
+  }
+  try {
+    const res = await fetch(apiUrl(`/api/users/${encodeURIComponent(username)}/items`));
+    if (!res.ok) throw new Error('load failed');
+    const loadedItems = await res.json();
+    applyLoadedItems(loadedItems, true);
+    writeItemsCache(loadedItems);
+  } catch (e) {
+    if (!showedCachedItems) {
+      showToast('불러오기에 실패했어. 서버가 깨어나는 중일 수 있어 (최대 1분).');
+      items = [];
+    }
+  }
+  finishItemsRender();
 }
 
 async function applySiniUpdates() {
@@ -411,6 +467,9 @@ function renderTabs() {
     div.onclick = () => { currentTab = key; render(); };
     tabPillsEl.appendChild(div);
   });
+  const filterBtn = document.getElementById('purchaseFilterBtn');
+  filterBtn.classList.toggle('active', unpurchasedOnly);
+  filterBtn.textContent = unpurchasedOnly ? '☑ 미구매만' : '☐ 미구매만';
 }
 
 function escapeHTML(s) { return (s || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;'); }
@@ -444,9 +503,11 @@ function render() {
   grid.innerHTML = '';
 
   let list = currentTab === 'all' ? items.slice() : items.filter(it => it.store === currentTab);
+  if (unpurchasedOnly) list = list.filter((item) => !purchasedItemIds.has(item.id));
 
   if (list.length === 0) {
     emptyMsg.style.display = 'block';
+    emptyMsg.textContent = unpurchasedOnly ? '미구매 상품이 없어요.' : '아직 항목이 없어요. ✚ 눌러서 추가해보세요.';
   } else {
     emptyMsg.style.display = 'none';
   }
@@ -466,6 +527,8 @@ async function deleteItem(id) {
   try {
     const res = await fetch(apiUrl(`/api/users/${encodeURIComponent(username)}/items/${id}`), { method: 'DELETE' });
     if (!res.ok) throw new Error('delete failed');
+    purchasedItemIds.delete(id);
+    saveUiPrefs();
     await loadItems();
   } catch (e) {
     showToast('삭제에 실패했어. 다시 시도해줘.');
@@ -966,6 +1029,23 @@ async function shareFromLightbox() {
   }
 }
 
+async function setPurchased(itemId, purchased) {
+  const wasPurchased = purchasedItemIds.has(itemId);
+  if (purchased) purchasedItemIds.add(itemId);
+  else purchasedItemIds.delete(itemId);
+  render();
+  renderLightbox();
+  const saved = await saveUiPrefs();
+  if (!saved) {
+    if (wasPurchased) purchasedItemIds.add(itemId);
+    else purchasedItemIds.delete(itemId);
+    render();
+    renderLightbox();
+    return;
+  }
+  showToast(purchased ? '구매 완료로 표시했어.' : '미구매로 되돌렸어.');
+}
+
 function renderLightbox() {
   const el = document.getElementById('lightboxInner');
   if (!lbItem) { el.innerHTML = ''; return; }
@@ -1001,7 +1081,13 @@ function renderLightbox() {
             <button class="btn" id="lb-duplicate-btn" onclick="duplicateFromLightbox()">복제</button>
             <button class="btn danger" onclick="deleteFromLightbox()">삭제</button>
           </div>
-          <button class="share-icon-btn" onclick="shareFromLightbox()" title="공유하기" aria-label="공유하기">🔗</button>
+          <div class="lightbox-actions-right">
+            <label class="purchase-check" title="구매 완료" aria-label="구매 완료">
+              <input type="checkbox" ${purchasedItemIds.has(lbItem.id) ? 'checked' : ''}
+                onchange="setPurchased('${lbItem.id}', this.checked)">
+            </label>
+            <button class="share-icon-btn" onclick="shareFromLightbox()" title="공유하기" aria-label="공유하기">🔗</button>
+          </div>
         </div>
       </div>
     `;
@@ -1092,6 +1178,10 @@ document.getElementById('editToggle').onclick = async () => {
 };
 document.getElementById('addBtn').onclick = openLightboxForNew;
 document.getElementById('importCardsBtn').onclick = openCloneDialog;
+document.getElementById('purchaseFilterBtn').onclick = () => {
+  unpurchasedOnly = !unpurchasedOnly;
+  render();
+};
 
 renderUsernameBar();
-loadItems();
+loadItems(true);
