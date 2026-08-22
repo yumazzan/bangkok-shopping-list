@@ -58,7 +58,7 @@ let uiPrefsSaveQueue = Promise.resolve();
 let sharedItemOpened = false;
 let purchasedItemIds = new Set();
 let unpurchasedOnly = false;
-const ITEMS_CACHE_NAME = 'bangkok-shopping-items-v1';
+const ITEMS_CACHE_NAME = 'bangkok-shopping-items-summary-v2';
 
 try {
   const prefs = JSON.parse(localStorage.getItem(UI_PREFS_KEY) || '{}');
@@ -351,7 +351,7 @@ async function readItemsCache() {
   if (!('caches' in window)) return null;
   try {
     const cache = await caches.open(ITEMS_CACHE_NAME);
-    const response = await cache.match(apiUrl(`/api/users/${encodeURIComponent(username)}/items`));
+    const response = await cache.match(apiUrl(`/api/users/${encodeURIComponent(username)}/items-summary`));
     return response ? response.json() : null;
   } catch (_) {
     return null;
@@ -365,7 +365,7 @@ async function writeItemsCache(loadedItems) {
     const response = new Response(JSON.stringify(loadedItems), {
       headers: { 'Content-Type': 'application/json' },
     });
-    await cache.put(apiUrl(`/api/users/${encodeURIComponent(username)}/items`), response);
+    await cache.put(apiUrl(`/api/users/${encodeURIComponent(username)}/items-summary`), response);
   } catch (_) {}
 }
 
@@ -389,7 +389,7 @@ async function loadItems(preferCache = false) {
     }
   }
   try {
-    const res = await fetch(apiUrl(`/api/users/${encodeURIComponent(username)}/items`));
+    const res = await fetch(apiUrl(`/api/users/${encodeURIComponent(username)}/items-summary`));
     if (!res.ok) throw new Error('load failed');
     const loadedItems = await res.json();
     applyLoadedItems(loadedItems, true);
@@ -469,7 +469,7 @@ function renderTabs() {
   });
   const filterBtn = document.getElementById('purchaseFilterBtn');
   filterBtn.classList.toggle('active', unpurchasedOnly);
-  filterBtn.textContent = unpurchasedOnly ? '☑ 미구매만' : '☐ 미구매만';
+  filterBtn.textContent = '미구매';
 }
 
 function escapeHTML(s) { return (s || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;'); }
@@ -479,7 +479,7 @@ function viewCardHTML(item) {
   const meta = metaFor(item.store);
   const cover = galleryOf(item)[0] || '';
   return `
-    <img src="${cover}" alt="">
+    <img src="${cover}" alt="" loading="lazy" decoding="async" onerror="this.remove()">
     <span class="tag" style="background:${meta.bg}; color:${meta.fg};">${meta.icon} ${meta.label}</span>
     ${editMode ? `<div class="editbar">
       <button class="editbtn" onclick="event.stopPropagation(); openLightboxForEdit('${item.id}')" title="수정">✏️</button>
@@ -625,9 +625,34 @@ function changeStoreTag(key, currentMeta) {
 
 // ---------- lightbox ----------
 
-function openLightbox(id) {
-  const item = items.find(it => it.id === id);
-  if (!item) return;
+async function fetchFullItem(id) {
+  const current = items.find((item) => item.id === id);
+  if (!current) return null;
+  if (!current._summary) return current;
+  const res = await fetch(apiUrl(`/api/users/${encodeURIComponent(username)}/items/${id}`));
+  if (!res.ok) throw new Error('item load failed');
+  const fullItem = await res.json();
+  const index = items.findIndex((item) => item.id === id);
+  if (index >= 0) items[index] = fullItem;
+  return fullItem;
+}
+
+function showLightboxLoading() {
+  document.getElementById('lightbox').classList.add('show');
+  document.getElementById('lightboxInner').innerHTML = '<div class="lightbox-loading">상품을 불러오는 중...</div>';
+}
+
+async function openLightbox(id) {
+  showLightboxLoading();
+  let item;
+  try {
+    item = await fetchFullItem(id);
+  } catch (_) {
+    closeLightbox();
+    showToast('상품 상세 정보를 불러오지 못했어. 다시 시도해줘.');
+    return;
+  }
+  if (!item) { closeLightbox(); return; }
   lbItem = item;
   lbIsNew = false;
   lbEditing = false;
@@ -636,9 +661,17 @@ function openLightbox(id) {
   renderLightbox();
 }
 
-function openLightboxForEdit(id) {
-  const item = items.find(it => it.id === id);
-  if (!item) return;
+async function openLightboxForEdit(id) {
+  showLightboxLoading();
+  let item;
+  try {
+    item = await fetchFullItem(id);
+  } catch (_) {
+    closeLightbox();
+    showToast('상품 정보를 불러오지 못했어. 다시 시도해줘.');
+    return;
+  }
+  if (!item) { closeLightbox(); return; }
   lbItem = item;
   lbIsNew = false;
   lbEditing = true;
@@ -1079,13 +1112,13 @@ function renderLightbox() {
           <div class="lightbox-actions-left">
             <button class="btn primary" onclick="openLightboxForEdit('${lbItem.id}')">수정</button>
             <button class="btn" id="lb-duplicate-btn" onclick="duplicateFromLightbox()">복제</button>
-            <button class="btn danger" onclick="deleteFromLightbox()">삭제</button>
+            <button class="btn danger action-icon-btn" onclick="deleteFromLightbox()" title="삭제" aria-label="삭제">🗑️</button>
           </div>
           <div class="lightbox-actions-right">
-            <label class="purchase-check" title="구매 완료" aria-label="구매 완료">
-              <input type="checkbox" ${purchasedItemIds.has(lbItem.id) ? 'checked' : ''}
-                onchange="setPurchased('${lbItem.id}', this.checked)">
-            </label>
+            <button class="purchase-status-btn ${purchasedItemIds.has(lbItem.id) ? 'purchased' : ''}"
+              onclick="setPurchased('${lbItem.id}', ${!purchasedItemIds.has(lbItem.id)})">
+              ${purchasedItemIds.has(lbItem.id) ? '구매완' : '미구매'}
+            </button>
             <button class="share-icon-btn" onclick="shareFromLightbox()" title="공유하기" aria-label="공유하기">🔗</button>
           </div>
         </div>
