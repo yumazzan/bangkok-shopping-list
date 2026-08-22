@@ -49,9 +49,9 @@ async function findOwnedItem(username, id, fields = '*') {
 app.get('/share/:username/:id/image', async (req, res) => {
   const username = normalizeUsername(req.params.username);
   if (!username) return res.status(400).end();
-  const { data, error } = await findOwnedItem(username, req.params.id, 'img,images');
+  const { data, error } = await findOwnedItem(username, req.params.id, 'img');
   if (error || !data) return res.status(404).end();
-  const source = data.img || (Array.isArray(data.images) ? data.images[0] : '');
+  const source = data.img || '';
   const match = /^data:(image\/(?:jpeg|png|webp|gif));base64,([A-Za-z0-9+/=\s]+)$/.exec(source || '');
   if (!match) return res.status(404).end();
   res.set('Cache-Control', 'public, max-age=86400');
@@ -62,12 +62,12 @@ app.get('/share/:username/:id/image', async (req, res) => {
 app.get('/share/:username/:id', async (req, res) => {
   const username = normalizeUsername(req.params.username);
   if (!username) return res.status(400).send('Invalid user');
-  const { data: item, error } = await findOwnedItem(username, req.params.id, 'id,name,price,note,img,images');
+  const { data: item, error } = await findOwnedItem(username, req.params.id, 'id,name,price,note,img');
   if (error || !item) return res.status(404).send('상품을 찾을 수 없습니다.');
 
   const targetUrl = `https://bangkok-shopping-list.vercel.app/list.html?user=${encodeURIComponent(username)}&item=${encodeURIComponent(item.id)}`;
   const shareUrl = `${req.protocol}://${req.get('host')}${req.originalUrl}`;
-  const hasImage = Boolean(item.img || (Array.isArray(item.images) && item.images[0]));
+  const hasImage = Boolean(item.img);
   const imageUrl = `${req.protocol}://${req.get('host')}/share/${encodeURIComponent(username)}/${encodeURIComponent(item.id)}/image`;
   const description = [item.price, item.note].filter(Boolean).join(' · ').slice(0, 180) || '방콕 쇼핑리스트 상품';
   const imageMeta = hasImage ? `
@@ -159,7 +159,36 @@ app.post('/api/users/:username/rename', async (req, res) => {
   res.json({ ok: true, username: newUsername });
 });
 
-// list items for a user
+// Lightweight first-screen payload. Images are loaded separately and progressively.
+app.get('/api/users/:username/items-summary', async (req, res) => {
+  const username = normalizeUsername(req.params.username);
+  if (!username) return res.status(400).json({ error: 'invalid username' });
+
+  const { data, error } = await supabase
+    .from('shopping_items')
+    .select('id,username,store,name,price,note,created_at,want_rating')
+    .eq('username', username)
+    .order('want_rating', { ascending: false })
+    .order('created_at', { ascending: false });
+
+  if (error) return res.status(500).json({ error: error.message });
+  const origin = `${req.protocol}://${req.get('host')}`;
+  const imageVersion = Date.now().toString(36);
+  res.set('Cache-Control', 'private, max-age=15');
+  res.json((data || []).map((item) => {
+    if (item.store === '__settings__' && item.name === '__ui_settings__') {
+      return { ...item, img: '', images: [], _summary: true };
+    }
+    return {
+      ...item,
+      img: `${origin}/share/${encodeURIComponent(username)}/${encodeURIComponent(item.id)}/image?v=${imageVersion}`,
+      images: [],
+      _summary: true,
+    };
+  }));
+});
+
+// list full items for a user
 app.get('/api/users/:username/items', async (req, res) => {
   const username = normalizeUsername(req.params.username);
   if (!username) return res.status(400).json({ error: 'invalid username' });
@@ -172,6 +201,15 @@ app.get('/api/users/:username/items', async (req, res) => {
     .order('created_at', { ascending: false });
 
   if (error) return res.status(500).json({ error: error.message });
+  res.json(data);
+});
+
+// fetch one full item only when its detail/editor is opened
+app.get('/api/users/:username/items/:id', async (req, res) => {
+  const username = normalizeUsername(req.params.username);
+  if (!username) return res.status(400).json({ error: 'invalid username' });
+  const { data, error } = await findOwnedItem(username, req.params.id);
+  if (error || !data) return res.status(404).json({ error: 'not found' });
   res.json(data);
 });
 
