@@ -75,10 +75,11 @@ body{
 }
 .purchase-filter{
   display:flex; align-items:center; gap:5px; padding:6px 11px; border-radius:100px;
-  border:1.5px solid var(--line); background:#fff; color:#666; font:inherit;
+  border:1.5px solid var(--line); background:#f2f2f2; color:#555; font:inherit;
   font-size:12.5px; font-weight:750; cursor:pointer; white-space:nowrap;
+  margin-left:auto;
 }
-.purchase-filter.active{ border-color:#72b78a; background:#e2f5e8; color:#247341; }
+.purchase-filter.active{ border-color:#78aee8; background:#dceeff; color:#175a9e; }
 
 .btn{
   padding:9px 16px; border-radius:100px; font-size:13.5px; font-weight:700;
@@ -209,12 +210,14 @@ body{
 }
 .share-icon-btn:hover{ background:#f4f4f4; }
 .lightbox-actions-right{ display:flex; align-items:center; gap:8px; margin-left:auto; }
-.purchase-check{
-  flex:0 0 auto; width:38px; height:38px; border:1.5px solid var(--line); border-radius:50%;
-  background:#fff; display:flex; align-items:center; justify-content:center; cursor:pointer;
+.purchase-status-btn{
+  flex:0 0 auto; min-width:62px; height:38px; padding:0 12px; border:1.5px solid transparent;
+  border-radius:100px; background:#ededed; color:#555; font:inherit; font-size:12.5px;
+  font-weight:800; display:flex; align-items:center; justify-content:center; cursor:pointer;
 }
-.purchase-check:has(input:checked){ border-color:#72b78a; background:#e2f5e8; }
-.purchase-check input{ width:18px; height:18px; margin:0; accent-color:#31945a; cursor:pointer; }
+.purchase-status-btn.purchased{ border-color:#78aee8; background:#dceeff; color:#175a9e; }
+.action-icon-btn{ width:38px; height:38px; padding:0; display:flex; align-items:center; justify-content:center; }
+.lightbox-loading{ padding:48px 20px; text-align:center; color:var(--sub); font-size:13px; }
 .lightbox-thumbs{ display:flex; gap:6px; flex-wrap:wrap; margin-top:6px; }
 .lightbox-thumbs .thumbwrap{ position:relative; width:60px; height:60px; border-radius:6px; overflow:hidden; background:#eee; }
 .lightbox-thumbs img{ width:100%; height:100%; object-fit:cover; display:block; }
@@ -316,9 +319,9 @@ body{
 <div class="toolbar">
   <div class="tabs" id="tabs">
     <div id="tabPills" style="display:contents"></div>
-    <button class="purchase-filter" id="purchaseFilterBtn" type="button">☐ 미구매만</button>
     <button class="icon-toggle" id="addBtn" title="항목 추가">✚</button>
     <button class="icon-toggle" id="importCardsBtn" title="다른 사용자 카드 가져오기">⎋</button>
+    <button class="purchase-filter" id="purchaseFilterBtn" type="button">미구매</button>
   </div>
 </div>
 
@@ -353,6 +356,6 @@ body{
 </div>
 
 <script src="config.js?v=8"></script>
-<script src="app.js?v=22"></script>
+<script src="app.js?v=23"></script>
 </body>
 </html>
