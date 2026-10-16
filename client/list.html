@@ -306,10 +306,11 @@ body{
 .cropBox input[type="range"]{ width:100%; margin:14px 0 6px; }
 .cropBtns{ display:flex; gap:8px; justify-content:flex-end; }
 </style>
+<link rel="stylesheet" href="theme.css?v=1">
 </head>
-<body>
+<body><header class="notebook-header"><a href="index.html" class="notebook-brand">✳ 픽노트 <span style="font-size:11px;font-weight:400;letter-spacing:0">picknote</span></a><small>GOOD TASTE, SHARED.</small></header>
 
-<div class="title-row">
+<span class="eyebrow">THE CURATOR’S NOTE / BANGKOK</span><div class="title-row">
   <h1 id="siteTitle">🛍️ 방콕 쇼핑리스트</h1>
   <div class="usernamebar" id="usernameBar"></div>
   <div class="title-icons">
@@ -317,7 +318,7 @@ body{
   </div>
 </div>
 
-<div class="toolbar">
+<p class="notebook-intro">직접 고르고, 기록한 방콕의 좋은 것들.<br>매장별 추천을 둘러보고 나의 장바구니를 채워보세요.</p><p class="exchange-note">원화는 쇼핑 예산용 참고 금액입니다. 원본 원화 기록을 우선하며, 미기재 항목은 ฿1 ≈ ₩40 기준으로 100원 단위 반올림합니다.</p><div class="toolbar">
   <div class="tabs" id="tabs">
     <div id="tabPills" style="display:contents"></div>
     <button class="icon-toggle" id="addBtn" title="항목 추가">✚</button>
@@ -357,6 +358,7 @@ body{
 </div>
 
 <script src="config.js?v=8"></script>
-<script src="app.js?v=23"></script>
+<script src="price-format.js?v=1"></script><script src="app.js?v=24"></script>
 </body>
 </html>
+
