@@ -44,6 +44,7 @@ const sharedItemId = (params.get('item') || '').trim();
 if (!username) {
   window.location.href = 'index.html';
 }
+if(username==='시니')window.location.replace('https://picknote-market-ciera-010s-projects.vercel.app/notes/1'+(sharedItemId?'?item='+encodeURIComponent(sharedItemId):''));
 let items = [];
 let currentTab = 'all';
 let editMode = false;
@@ -733,6 +734,7 @@ function slideTo(i) {
 // ---------- photo cropper ----------
 
 let cropResolve = null;
+let cropObjectUrl = null;
 let cropImgNatural = null;
 let cropScale = 1;
 let cropMinScale = 1;
@@ -787,21 +789,21 @@ function openCropper(file) {
     document.getElementById('cropFrame').style.aspectRatio = '3/4.1';
     document.querySelectorAll('.aspectBtn').forEach((b) => b.classList.toggle('active', b.dataset.ratio === '3/4.1'));
     const cropImgEl = document.getElementById('cropImg');
-    const reader = new FileReader();
-    reader.onload = (ev) => {
-      cropImgEl.onload = () => {
-        cropImgNatural = { w: cropImgEl.naturalWidth, h: cropImgEl.naturalHeight };
-        resetCropFit();
-      };
-      cropImgEl.src = ev.target.result;
+    cropImgEl.onload = () => {
+      cropImgNatural = { w: cropImgEl.naturalWidth, h: cropImgEl.naturalHeight };
+      resetCropFit();
     };
-    reader.readAsDataURL(file);
+    cropImgEl.onerror = () => { showToast('사진을 읽을 수 없어요. JPG, PNG, WebP로 다시 선택해 주세요.'); finishCropper(null); };
+    cropObjectUrl = URL.createObjectURL(file);
+    cropImgEl.src = cropObjectUrl;
   });
 }
 
 function finishCropper(dataUrl) {
   document.getElementById('cropOverlay').classList.remove('show');
   document.getElementById('cropImg').src = '';
+  if (cropObjectUrl) URL.revokeObjectURL(cropObjectUrl);
+  cropObjectUrl = null;
   const resolve = cropResolve;
   cropResolve = null;
   if (resolve) resolve(dataUrl);
@@ -847,7 +849,16 @@ document.getElementById('cropConfirmBtn').onclick = () => {
   canvas.width = OUTPUT_W;
   canvas.height = OUTPUT_H;
   canvas.getContext('2d').drawImage(document.getElementById('cropImg'), sx, sy, sw, sh, 0, 0, OUTPUT_W, OUTPUT_H);
-  finishCropper(canvas.toDataURL('image/jpeg', 0.85));
+  const confirm = document.getElementById('cropConfirmBtn');
+  confirm.disabled = true;
+  document.getElementById('cropCancelBtn').disabled = true;
+  canvas.toBlob(blob => {
+    if (!blob) { confirm.disabled = false; document.getElementById('cropCancelBtn').disabled = false; showToast('사진 변환에 실패했어요. 다시 시도해 주세요.'); return; }
+    const reader = new FileReader();
+    reader.onload = () => { confirm.disabled = false; document.getElementById('cropCancelBtn').disabled = false; finishCropper(reader.result); };
+    reader.onerror = () => { confirm.disabled = false; document.getElementById('cropCancelBtn').disabled = false; showToast('사진을 읽을 수 없어요.'); };
+    reader.readAsDataURL(blob);
+  }, 'image/webp', 0.78);
 };
 document.getElementById('cropCancelBtn').onclick = () => finishCropper(null);
 
@@ -973,8 +984,14 @@ async function saveLightbox() {
       }
     );
     if (!res.ok) throw new Error('save failed');
+    const saved = await res.json();
+    const index = items.findIndex(item => item.id === saved.id);
+    if (index >= 0) items[index] = saved;
+    else items.unshift(saved);
     closeLightbox();
-    await loadItems();
+    render();
+    void writeItemsCache(items);
+    showToast('저장했어요.');
   } catch (e) {
     showToast('저장에 실패했어. 다시 시도해줘.');
     if (saveBtn) { saveBtn.disabled = false; saveBtn.textContent = '저장'; }
