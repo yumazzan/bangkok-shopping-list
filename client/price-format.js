@@ -4,11 +4,11 @@ function formatBangkokPrice(value) {
   if (!text) return '가격 미기재';
   const number = '[\\d,]+(?:\\.\\d+)?';
   const range = `${number}(?:\\s*[~–-]\\s*${number})?`;
-  const wonPattern = new RegExp(`(?:₩\\s*)?(${range})(천|만)?\\s*원`);
+  const wonPattern = new RegExp(`(?:₩\\s*(${range})(천|만)?(?:\\s*원)?|(${range})(천|만)?\\s*원)`);
   const won = text.match(wonPattern);
   const pretty = n => Number(n).toLocaleString('ko-KR');
   const amount = s => s.replace(/,/g, '').split(/\s*[~–-]\s*/).map(Number);
-  const recorded = won ? amount(won[1]).map(n => n * (won[2] === '천' ? 1000 : won[2] === '만' ? 10000 : 1)) : null;
+  const recorded = won ? amount(won[1] || won[3]).map(n => n * ((won[2] || won[4]) === '천' ? 1000 : (won[2] || won[4]) === '만' ? 10000 : 1)) : null;
   if (won) text = text.replace(won[0], '').replace(/약\s*(?=[()])/g, '').replace(/\(\s*약?\s*\)/g, '').trim();
   text = text.replace(/^\((฿[^)]+)\)$/, '$1');
   const bahtPattern = new RegExp(`(?:약\\s*)?(?:฿\\s*(${range})|(${range})\\s*(?:바트|밧|THB))`, 'gi');
