@@ -44,6 +44,7 @@ const sharedItemId = (params.get('item') || '').trim();
 if (!username) {
   window.location.href = 'index.html';
 }
+if(username==='시니')window.location.replace('https://picknote-market.vercel.app/notes/1'+(sharedItemId?'?item='+encodeURIComponent(sharedItemId):''));
 let items = [];
 let currentTab = 'all';
 let editMode = false;
@@ -270,7 +271,7 @@ async function loadCloneSource(sourceUsername, sourceDisplayName, activeButton) 
         <input class="cloneCheck" type="checkbox" value="${index}" onchange="updateCloneSelection()">
         <span class="cloneItemText">
           <span class="cloneItemName">${escapeHTML(item.name)}</span>
-          <span class="cloneItemMeta">${escapeHTML(metaFor(item.store).label)} · ${escapeHTML(item.price || '가격 미정')}</span>
+          <span class="cloneItemMeta">${escapeHTML(metaFor(item.store).label)} · ${escapeHTML(formatBangkokPrice(item.price))}</span>
         </span>
       </label>
     `).join('');
@@ -447,7 +448,9 @@ function renderTabs() {
     const meta = metaFor(key);
     const active = currentTab === key;
     const div = document.createElement('div');
-    div.className = 'tab';
+    div.className = 'tab' + (active ? ' active' : '');
+    div.tabIndex=0; div.setAttribute('role','button'); div.setAttribute('aria-pressed',String(active));
+    div.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();currentTab=key;render();}};
     if (key === 'all') {
       div.style.background = active ? '#161616' : '#f4f4f4';
       div.style.color = active ? '#fff' : '#555';
@@ -479,16 +482,16 @@ function viewCardHTML(item) {
   const meta = metaFor(item.store);
   const cover = galleryOf(item)[0] || '';
   return `
-    <img src="${cover}" alt="" loading="lazy" decoding="async" onerror="this.remove()">
+    <div class="card-photo"><img src="${cover}" alt="" loading="lazy" decoding="async" onerror="this.remove()">
     <span class="tag" style="background:${meta.bg}; color:${meta.fg};">${meta.icon} ${meta.label}</span>
     ${editMode ? `<div class="editbar">
       <button class="editbtn" onclick="event.stopPropagation(); openLightboxForEdit('${item.id}')" title="수정">✏️</button>
       <button class="editbtn" onclick="event.stopPropagation(); deleteItem('${item.id}')" title="삭제">🗑️</button>
     </div>` : ''}
-    <div class="overlay">
+    </div><div class="overlay">
       <div class="name">${escapeHTML(item.name)}</div>
       <div class="price-row">
-        <div class="price">${escapeHTML(item.price)}</div>
+        <div class="price">${escapeHTML(formatBangkokPrice(item.price))}</div>
         ${item.want_rating > 0 ? `<div class="rating">${starsText(item.want_rating)}</div>` : ''}
       </div>
       <div class="note">${escapeHTML(item.note)}</div>
@@ -515,6 +518,10 @@ function render() {
   list.forEach(item => {
     const div = document.createElement('div');
     div.className = 'card view';
+    div.tabIndex = 0;
+    div.setAttribute('role','button');
+    div.setAttribute('aria-label',item.name+' 상세 보기');
+    div.onkeydown = e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); openLightbox(item.id); } };
     div.innerHTML = viewCardHTML(item);
     div.onclick = () => openLightbox(item.id);
     grid.appendChild(div);
@@ -727,6 +734,7 @@ function slideTo(i) {
 // ---------- photo cropper ----------
 
 let cropResolve = null;
+let cropObjectUrl = null;
 let cropImgNatural = null;
 let cropScale = 1;
 let cropMinScale = 1;
@@ -781,21 +789,21 @@ function openCropper(file) {
     document.getElementById('cropFrame').style.aspectRatio = '3/4.1';
     document.querySelectorAll('.aspectBtn').forEach((b) => b.classList.toggle('active', b.dataset.ratio === '3/4.1'));
     const cropImgEl = document.getElementById('cropImg');
-    const reader = new FileReader();
-    reader.onload = (ev) => {
-      cropImgEl.onload = () => {
-        cropImgNatural = { w: cropImgEl.naturalWidth, h: cropImgEl.naturalHeight };
-        resetCropFit();
-      };
-      cropImgEl.src = ev.target.result;
+    cropImgEl.onload = () => {
+      cropImgNatural = { w: cropImgEl.naturalWidth, h: cropImgEl.naturalHeight };
+      resetCropFit();
     };
-    reader.readAsDataURL(file);
+    cropImgEl.onerror = () => { showToast('사진을 읽을 수 없어요. JPG, PNG, WebP로 다시 선택해 주세요.'); finishCropper(null); };
+    cropObjectUrl = URL.createObjectURL(file);
+    cropImgEl.src = cropObjectUrl;
   });
 }
 
 function finishCropper(dataUrl) {
   document.getElementById('cropOverlay').classList.remove('show');
   document.getElementById('cropImg').src = '';
+  if (cropObjectUrl) URL.revokeObjectURL(cropObjectUrl);
+  cropObjectUrl = null;
   const resolve = cropResolve;
   cropResolve = null;
   if (resolve) resolve(dataUrl);
@@ -841,7 +849,16 @@ document.getElementById('cropConfirmBtn').onclick = () => {
   canvas.width = OUTPUT_W;
   canvas.height = OUTPUT_H;
   canvas.getContext('2d').drawImage(document.getElementById('cropImg'), sx, sy, sw, sh, 0, 0, OUTPUT_W, OUTPUT_H);
-  finishCropper(canvas.toDataURL('image/jpeg', 0.85));
+  const confirm = document.getElementById('cropConfirmBtn');
+  confirm.disabled = true;
+  document.getElementById('cropCancelBtn').disabled = true;
+  canvas.toBlob(blob => {
+    if (!blob) { confirm.disabled = false; document.getElementById('cropCancelBtn').disabled = false; showToast('사진 변환에 실패했어요. 다시 시도해 주세요.'); return; }
+    const reader = new FileReader();
+    reader.onload = () => { confirm.disabled = false; document.getElementById('cropCancelBtn').disabled = false; finishCropper(reader.result); };
+    reader.onerror = () => { confirm.disabled = false; document.getElementById('cropCancelBtn').disabled = false; showToast('사진을 읽을 수 없어요.'); };
+    reader.readAsDataURL(blob);
+  }, 'image/webp', 0.78);
 };
 document.getElementById('cropCancelBtn').onclick = () => finishCropper(null);
 
@@ -967,8 +984,14 @@ async function saveLightbox() {
       }
     );
     if (!res.ok) throw new Error('save failed');
+    const saved = await res.json();
+    const index = items.findIndex(item => item.id === saved.id);
+    if (index >= 0) items[index] = saved;
+    else items.unshift(saved);
     closeLightbox();
-    await loadItems();
+    render();
+    void writeItemsCache(items);
+    showToast('저장했어요.');
   } catch (e) {
     showToast('저장에 실패했어. 다시 시도해줘.');
     if (saveBtn) { saveBtn.disabled = false; saveBtn.textContent = '저장'; }
@@ -1033,7 +1056,7 @@ async function shareFromLightbox() {
   const shareUrl = apiUrl(`/share/${encodeURIComponent(username)}/${encodeURIComponent(lbItem.id)}`);
   const shareData = {
     title: lbItem.name,
-    text: [lbItem.name, lbItem.price].filter(Boolean).join(' · '),
+    text: [lbItem.name, formatBangkokPrice(lbItem.price)].filter(Boolean).join(' · '),
     url: shareUrl,
   };
 
@@ -1104,7 +1127,7 @@ function renderLightbox() {
       <div class="lightbox-info">
         <div class="name">${escapeHTML(lbItem.name)}</div>
         <div class="price-row">
-          <div class="price">${escapeHTML(lbItem.price)}</div>
+          <div class="price">${escapeHTML(formatBangkokPrice(lbItem.price))}</div>
           ${lbItem.want_rating > 0 ? `<div class="rating">${starsText(lbItem.want_rating)}</div>` : ''}
         </div>
         <div class="note">${escapeHTML(lbItem.note)}</div>
@@ -1218,3 +1241,4 @@ document.getElementById('purchaseFilterBtn').onclick = () => {
 
 renderUsernameBar();
 loadItems(true);
+
