@@ -44,7 +44,7 @@ const sharedItemId = (params.get('item') || '').trim();
 if (!username) {
   window.location.href = 'index.html';
 }
-if(username==='시니')window.location.replace('https://picknote-market-ciera-010s-projects.vercel.app/notes/1'+(sharedItemId?'?item='+encodeURIComponent(sharedItemId):''));
+if(username==='시니')window.location.replace('https://picknote-market.vercel.app/notes/1'+(sharedItemId?'?item='+encodeURIComponent(sharedItemId):''));
 let items = [];
 let currentTab = 'all';
 let editMode = false;
