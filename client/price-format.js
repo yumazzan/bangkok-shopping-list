@@ -1,0 +1,25 @@
+// Fixed shopping-budget estimate; recorded KRW amounts take precedence.
+function formatBangkokPrice(value) {
+  let text = String(value ?? '').trim();
+  if (!text) return '가격 미기재';
+  const number = '[\\d,]+(?:\\.\\d+)?';
+  const range = `${number}(?:\\s*[~–-]\\s*${number})?`;
+  const wonPattern = new RegExp(`(?:₩\\s*)?(${range})(천|만)?\\s*원`);
+  const won = text.match(wonPattern);
+  const pretty = n => Number(n).toLocaleString('ko-KR');
+  const amount = s => s.replace(/,/g, '').split(/\s*[~–-]\s*/).map(Number);
+  const recorded = won ? amount(won[1]).map(n => n * (won[2] === '천' ? 1000 : won[2] === '만' ? 10000 : 1)) : null;
+  if (won) text = text.replace(won[0], '').replace(/약\s*(?=[()])/g, '').replace(/\(\s*약?\s*\)/g, '').trim();
+  text = text.replace(/^\((฿[^)]+)\)$/, '$1');
+  const bahtPattern = new RegExp(`(?:약\\s*)?(?:฿\\s*(${range})|(${range})\\s*(?:바트|밧|THB))`, 'gi');
+  if (/^(?:약\s*)?[\d,]+(?:\s*[~–-]\s*[\d,]+)?$/.test(text)) text += '바트';
+  let count = 0;
+  text = text.replace(bahtPattern, (_, prefix, suffix) => {
+    const baht = amount(prefix || suffix);
+    const krw = count++ === 0 && recorded ? recorded : baht.map(n => Math.round(n * 40 / 100) * 100);
+    return `฿${baht.map(pretty).join('–')} (약 ₩${krw.map(pretty).join('–')})`;
+  });
+  if (!count) return String(value).trim();
+  return text.replace(/\s+/g, ' ').trim();
+}
+if (typeof module !== 'undefined') module.exports = { formatBangkokPrice };
