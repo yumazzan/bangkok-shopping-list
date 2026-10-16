@@ -270,7 +270,7 @@ async function loadCloneSource(sourceUsername, sourceDisplayName, activeButton) 
         <input class="cloneCheck" type="checkbox" value="${index}" onchange="updateCloneSelection()">
         <span class="cloneItemText">
           <span class="cloneItemName">${escapeHTML(item.name)}</span>
-          <span class="cloneItemMeta">${escapeHTML(metaFor(item.store).label)} · ${escapeHTML(item.price || '가격 미정')}</span>
+          <span class="cloneItemMeta">${escapeHTML(metaFor(item.store).label)} · ${escapeHTML(formatBangkokPrice(item.price))}</span>
         </span>
       </label>
     `).join('');
@@ -447,7 +447,9 @@ function renderTabs() {
     const meta = metaFor(key);
     const active = currentTab === key;
     const div = document.createElement('div');
-    div.className = 'tab';
+    div.className = 'tab' + (active ? ' active' : '');
+    div.tabIndex=0; div.setAttribute('role','button'); div.setAttribute('aria-pressed',String(active));
+    div.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();currentTab=key;render();}};
     if (key === 'all') {
       div.style.background = active ? '#161616' : '#f4f4f4';
       div.style.color = active ? '#fff' : '#555';
@@ -479,16 +481,16 @@ function viewCardHTML(item) {
   const meta = metaFor(item.store);
   const cover = galleryOf(item)[0] || '';
   return `
-    <img src="${cover}" alt="" loading="lazy" decoding="async" onerror="this.remove()">
+    <div class="card-photo"><img src="${cover}" alt="" loading="lazy" decoding="async" onerror="this.remove()">
     <span class="tag" style="background:${meta.bg}; color:${meta.fg};">${meta.icon} ${meta.label}</span>
     ${editMode ? `<div class="editbar">
       <button class="editbtn" onclick="event.stopPropagation(); openLightboxForEdit('${item.id}')" title="수정">✏️</button>
       <button class="editbtn" onclick="event.stopPropagation(); deleteItem('${item.id}')" title="삭제">🗑️</button>
     </div>` : ''}
-    <div class="overlay">
+    </div><div class="overlay">
       <div class="name">${escapeHTML(item.name)}</div>
       <div class="price-row">
-        <div class="price">${escapeHTML(item.price)}</div>
+        <div class="price">${escapeHTML(formatBangkokPrice(item.price))}</div>
         ${item.want_rating > 0 ? `<div class="rating">${starsText(item.want_rating)}</div>` : ''}
       </div>
       <div class="note">${escapeHTML(item.note)}</div>
@@ -515,6 +517,10 @@ function render() {
   list.forEach(item => {
     const div = document.createElement('div');
     div.className = 'card view';
+    div.tabIndex = 0;
+    div.setAttribute('role','button');
+    div.setAttribute('aria-label',item.name+' 상세 보기');
+    div.onkeydown = e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); openLightbox(item.id); } };
     div.innerHTML = viewCardHTML(item);
     div.onclick = () => openLightbox(item.id);
     grid.appendChild(div);
@@ -1033,7 +1039,7 @@ async function shareFromLightbox() {
   const shareUrl = apiUrl(`/share/${encodeURIComponent(username)}/${encodeURIComponent(lbItem.id)}`);
   const shareData = {
     title: lbItem.name,
-    text: [lbItem.name, lbItem.price].filter(Boolean).join(' · '),
+    text: [lbItem.name, formatBangkokPrice(lbItem.price)].filter(Boolean).join(' · '),
     url: shareUrl,
   };
 
@@ -1104,7 +1110,7 @@ function renderLightbox() {
       <div class="lightbox-info">
         <div class="name">${escapeHTML(lbItem.name)}</div>
         <div class="price-row">
-          <div class="price">${escapeHTML(lbItem.price)}</div>
+          <div class="price">${escapeHTML(formatBangkokPrice(lbItem.price))}</div>
           ${lbItem.want_rating > 0 ? `<div class="rating">${starsText(lbItem.want_rating)}</div>` : ''}
         </div>
         <div class="note">${escapeHTML(lbItem.note)}</div>
@@ -1218,3 +1224,4 @@ document.getElementById('purchaseFilterBtn').onclick = () => {
 
 renderUsernameBar();
 loadItems(true);
+
