@@ -482,13 +482,13 @@ function viewCardHTML(item) {
   const meta = metaFor(item.store);
   const cover = galleryOf(item)[0] || '';
   return `
-    <div class="card-photo"><img src="${cover}" alt="" loading="lazy" decoding="async" onerror="this.remove()">
+    <img src="${cover}" alt="" loading="lazy" decoding="async" onerror="this.remove()">
     <span class="tag" style="background:${meta.bg}; color:${meta.fg};">${meta.icon} ${meta.label}</span>
     ${editMode ? `<div class="editbar">
       <button class="editbtn" onclick="event.stopPropagation(); openLightboxForEdit('${item.id}')" title="수정">✏️</button>
       <button class="editbtn" onclick="event.stopPropagation(); deleteItem('${item.id}')" title="삭제">🗑️</button>
     </div>` : ''}
-    </div><div class="overlay">
+    <div class="overlay">
       <div class="name">${escapeHTML(item.name)}</div>
       <div class="price-row">
         <div class="price">${escapeHTML(formatBangkokPrice(item.price))}</div>
