@@ -1,0 +1,15 @@
+const assert = require('node:assert/strict');
+const fs = require('node:fs'), vm = require('node:vm');
+const context={};vm.runInNewContext(fs.readFileSync(__dirname+'/client/price-format.js','utf8'),context);
+const f=context.formatBangkokPrice;
+assert.equal(f('175바트 (약 7,500원)'), '฿175 (약 ₩7,500)');
+assert.equal(f('48바트 (약 2천원)'), '฿48 (약 ₩2,000)');
+assert.equal(f('25'), '฿25 (약 ₩1,000)');
+assert.equal(f('약 30~40바트 (추정, 70g)'), '฿30–40 (약 ₩1,200–1,600) (추정, 70g)');
+assert.equal(f('250ml 220밧/100ml 100밧'), '250ml ฿220 (약 ₩8,800)/100ml ฿100 (약 ₩4,000)');
+assert.equal(f('약 23,000~41,600원 (฿500~900)'), '฿500–900 (약 ₩23,000–41,600)');
+assert.equal(f('395바트 (3개 599바트 프로모션)'), '฿395 (약 ₩15,800) (3개 ฿599 (약 ₩24,000) 프로모션)');
+assert.equal(f(''), '가격 미기재');
+assert.equal(f('현장 확인'), '현장 확인');
+assert.equal(f('฿175 (약 ₩7,500)'), '฿175 (약 ₩7,500)');
+console.log('10 price formatting checks passed');
