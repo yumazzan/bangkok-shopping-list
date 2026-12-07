@@ -78,20 +78,19 @@
   }
   .error{ color:#e0503a; font-size:12px; min-height:16px; margin-top:6px; text-align:left; }
 </style>
-<link rel="stylesheet" href="theme.css?v=1">
 </head>
-<body class="entry-page"><header class="notebook-header"><a href="index.html" class="notebook-brand">✳ 픽노트 <span style="font-size:11px;font-weight:400;letter-spacing:0">picknote</span></a><small>GOOD TASTE, SHARED.</small></header>
+<body>
   <div class="card">
-    <span class="eyebrow">YOUR PERSONAL SHOPPING NOTE</span><h1>방콕에서 발견한,<br>나의 좋은 선택.</h1><p class="notebook-intro">이름을 선택하고 나만의 쇼핑 노트를 펼쳐보세요.</p>
+    <h1>쇼핑리스트</h1>
     <div class="userlist" id="userlist">
       <div class="status" id="status">불러오는 중...</div>
     </div>
 
     <div class="newuser">
-      <p>나만의 큐레이션은 픽노트에서 만들고 판매해보세요.</p>
+      <p>새 이름으로 시작하기</p>
       <form id="newUserForm">
-        
-        <button type="submit">픽노트에서 큐레이션 만들기 ↗</button>
+        <input type="text" id="newUserInput" placeholder="이름 또는 닉네임" maxlength="40" autocomplete="off">
+        <button type="submit">만들기</button>
       </form>
       <div class="error" id="newUserErr"></div>
     </div>
@@ -104,7 +103,6 @@ function apiUrl(path) {
 }
 
 function goToUser(name) {
-  if(name==='시니'){window.location.href='https://picknote-market.vercel.app/notes/1';return;}
   window.location.href = 'list.html?user=' + encodeURIComponent(name);
 }
 
@@ -138,10 +136,17 @@ async function loadUsers() {
   }
 }
 
-document.getElementById('newUserForm').addEventListener('submit', e=>{e.preventDefault();window.location.href='https://picknote-market.vercel.app/?create=1';});
+document.getElementById('newUserForm').addEventListener('submit', (e) => {
+  e.preventDefault();
+  const input = document.getElementById('newUserInput');
+  const err = document.getElementById('newUserErr');
+  const name = input.value.trim();
+  if (!name) { err.textContent = '이름을 입력해줘.'; return; }
+  if (name.length > 40) { err.textContent = '이름이 너무 길어요.'; return; }
+  goToUser(name);
+});
 
 loadUsers();
 </script>
 </body>
 </html>
-
