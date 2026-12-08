@@ -494,6 +494,7 @@ function viewCardHTML(item) {
   return `
     <img src="${cover}" alt="" loading="lazy" decoding="async" onerror="this.remove()">
     <span class="tag" style="background:${meta.bg}; color:${meta.fg};">${meta.icon} ${meta.label}</span>
+    ${safeLink(item.link) && !editMode ? `<a class="card-link" href="${escapeAttr(safeLink(item.link))}" target="_blank" rel="noopener noreferrer" onclick="event.stopPropagation()" title="관련 링크 열기" aria-label="관련 링크 열기">🔗</a>` : ''}
     ${editMode ? `<div class="editbar">
       <button class="editbtn" onclick="event.stopPropagation(); openLightboxForEdit('${item.id}')" title="수정">✏️</button>
       <button class="editbtn" onclick="event.stopPropagation(); deleteItem('${item.id}')" title="삭제">🗑️</button>
@@ -1145,7 +1146,7 @@ function renderLightbox() {
           ${lbItem.want_rating > 0 ? `<div class="rating">${starsText(lbItem.want_rating)}</div>` : ''}
         </div>
         <div class="note">${escapeHTML(lbItem.note)}</div>
-        ${safeLink(lbItem.link) ? `<a class="item-link" href="${escapeAttr(safeLink(lbItem.link))}" target="_blank" rel="noopener noreferrer">🔗 관련 링크 열기</a>` : ''}
+        ${safeLink(lbItem.link) ? `<a class="item-link" onclick="event.stopPropagation()" href="${escapeAttr(safeLink(lbItem.link))}" target="_blank" rel="noopener noreferrer">🔗 관련 링크 열기</a>` : ''}
         <div class="lightbox-actions">
           <div class="lightbox-actions-left">
             <button class="btn primary" onclick="openLightboxForEdit('${lbItem.id}')">수정</button>
