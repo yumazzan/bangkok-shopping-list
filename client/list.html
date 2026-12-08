@@ -203,12 +203,12 @@ body{
 .thumb img{ width:100%; height:100%; object-fit:cover; }
 .editform{ display:flex; flex-direction:column; gap:8px; }
 .editform label{ font-size:11px; font-weight:700; color:var(--sub); margin-top:2px; }
-.editform input[type="text"], .editform select, .editform textarea{
+.editform input[type="text"], .editform input[type="url"], .editform select, .editform textarea{
   padding:9px 10px; border-radius:7px; border:1.5px solid var(--line); font-size:13.5px;
   font-family:inherit; width:100%; outline:none;
 }
 .editform textarea{ resize:vertical; min-height:52px; }
-.editform input[type="text"]:focus, .editform select:focus, .editform textarea:focus{ border-color:var(--ink); }
+.editform input[type="text"]:focus, .editform input[type="url"]:focus, .editform select:focus, .editform textarea:focus{ border-color:var(--ink); }
 .filepick input[type="file"]{ font-size:12px; }
 .row{ display:flex; gap:8px; }
 .row > div{ flex:1; }
