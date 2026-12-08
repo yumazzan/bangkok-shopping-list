@@ -308,6 +308,7 @@ async function cloneSelectedCards() {
       name: item.name,
       price: item.price || '',
       note: item.note || '',
+      link: item.link || '',
       img: item.img || '',
       images: item.images || [],
       want_rating: item.want_rating || 0,
@@ -473,6 +474,15 @@ function renderTabs() {
   const filterBtn = document.getElementById('purchaseFilterBtn');
   filterBtn.classList.toggle('active', unpurchasedOnly);
   filterBtn.textContent = '미구매';
+}
+
+function safeLink(value) {
+  const text = String(value || '').trim();
+  if (!text) return '';
+  try {
+    const url = new URL(/^https?:\/\//i.test(text) ? text : 'https://' + text);
+    return /^https?:$/.test(url.protocol) ? url.href : '';
+  } catch (e) { return ''; }
 }
 
 function escapeHTML(s) { return (s || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;'); }
@@ -690,7 +700,7 @@ async function openLightboxForEdit(id) {
 }
 
 function openLightboxForNew() {
-  lbItem = { id: null, store: currentTab === 'all' ? 'watsons' : currentTab, name: '', price: '', note: '', want_rating: 0, img: '', images: [] };
+  lbItem = { id: null, store: currentTab === 'all' ? 'watsons' : currentTab, name: '', price: '', note: '', link: '', want_rating: 0, img: '', images: [] };
   lbIsNew = true;
   lbEditing = true;
   lbSlide = 0;
@@ -897,11 +907,13 @@ function preserveLightboxFormValues() {
   const name = document.getElementById('lb-name');
   const price = document.getElementById('lb-price');
   const note = document.getElementById('lb-note');
+  const link = document.getElementById('lb-link');
   const rating = document.getElementById('lb-rating');
 
   if (name) lbItem.name = name.value;
   if (price) lbItem.price = price.value;
   if (note) lbItem.note = note.value;
+  if (link) lbItem.link = link.value;
   if (rating) lbItem.want_rating = Number(rating.value) || 0;
 }
 
@@ -945,6 +957,7 @@ async function saveLightbox() {
   const name = document.getElementById('lb-name').value.trim();
   const price = document.getElementById('lb-price').value.trim();
   const note = document.getElementById('lb-note').value.trim();
+  const link = document.getElementById('lb-link').value.trim();
   const want_rating = Number(document.getElementById('lb-rating').value);
 
   let store = storeSel;
@@ -955,7 +968,7 @@ async function saveLightbox() {
 
   if (!name) { showToast('상품명을 입력해줘.'); return; }
 
-  const body = { store, name, price, note, want_rating };
+  const body = { store, name, price, note, link, want_rating };
   if (lbIsNew) {
     body.img = lbWorkingImg || '';
     body.images = lbWorkingImages || [];
@@ -1033,6 +1046,7 @@ async function duplicateFromLightbox() {
         name: source.name,
         price: source.price || '',
         note: source.note || '',
+        link: source.link || '',
         img: source.img || '',
         images: source.images || [],
         want_rating: source.want_rating || 0,
@@ -1131,6 +1145,7 @@ function renderLightbox() {
           ${lbItem.want_rating > 0 ? `<div class="rating">${starsText(lbItem.want_rating)}</div>` : ''}
         </div>
         <div class="note">${escapeHTML(lbItem.note)}</div>
+        ${safeLink(lbItem.link) ? `<a class="item-link" href="${escapeAttr(safeLink(lbItem.link))}" target="_blank" rel="noopener noreferrer">🔗 관련 링크 열기</a>` : ''}
         <div class="lightbox-actions">
           <div class="lightbox-actions-left">
             <button class="btn primary" onclick="openLightboxForEdit('${lbItem.id}')">수정</button>
@@ -1190,6 +1205,8 @@ function renderLightbox() {
         <select id="lb-rating">${ratingOptions}</select>
         <label>메모</label>
         <textarea id="lb-note">${escapeHTML(lbItem.note)}</textarea>
+        <label>관련 링크</label>
+        <input type="url" id="lb-link" placeholder="https://..." value="${escapeAttr(lbItem.link || '')}">
         <div class="formbtns">
           <button class="btn primary" id="lb-save-btn" onclick="saveLightbox()">저장</button>
           <button class="btn" id="lb-cancel-btn" onclick="${lbIsNew ? 'closeLightbox()' : 'cancelLightboxEdit()'}">취소</button>

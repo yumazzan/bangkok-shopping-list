@@ -164,12 +164,22 @@ app.get('/api/users/:username/items-summary', async (req, res) => {
   const username = normalizeUsername(req.params.username);
   if (!username) return res.status(400).json({ error: 'invalid username' });
 
-  const { data, error } = await supabase
+  let { data, error } = await supabase
     .from('shopping_items')
-    .select('id,username,store,name,price,note,created_at,want_rating')
+    .select('id,username,store,name,price,note,link,created_at,want_rating')
     .eq('username', username)
     .order('want_rating', { ascending: false })
     .order('created_at', { ascending: false });
+
+  // link 컬럼을 아직 DB에 추가하지 않았다면 링크 없이 동작 (schema.sql 마지막 줄 실행 전)
+  if (error && /link/i.test(error.message)) {
+    ({ data, error } = await supabase
+      .from('shopping_items')
+      .select('id,username,store,name,price,note,created_at,want_rating')
+      .eq('username', username)
+      .order('want_rating', { ascending: false })
+      .order('created_at', { ascending: false }));
+  }
 
   if (error) return res.status(500).json({ error: error.message });
   const origin = `${req.protocol}://${req.get('host')}`;
@@ -219,6 +229,16 @@ function clampRating(value) {
   return Math.max(0, Math.min(3, Math.round(n)));
 }
 
+function sanitizeLink(value) {
+  const text = String(value || '').trim().slice(0, 500);
+  if (!text) return '';
+  const withScheme = /^https?:\/\//i.test(text) ? text : `https://${text}`;
+  try {
+    const url = new URL(withScheme);
+    return /^https?:$/.test(url.protocol) ? url.href : '';
+  } catch (e) { return ''; }
+}
+
 function sanitizeImages(value) {
   if (!Array.isArray(value)) return [];
   return value.filter((s) => typeof s === 'string' && s).slice(0, 20);
@@ -229,25 +249,30 @@ app.post('/api/users/:username/items', async (req, res) => {
   const username = normalizeUsername(req.params.username);
   if (!username) return res.status(400).json({ error: 'invalid username' });
 
-  const { store, name, price, note, img, want_rating, images } = req.body || {};
+  const { store, name, price, note, img, want_rating, images, link } = req.body || {};
   if (!name || !String(name).trim()) {
     return res.status(400).json({ error: 'name is required' });
   }
 
-  const { data, error } = await supabase
+  const row = {
+    username,
+    store: store || 'watsons',
+    name: String(name).trim(),
+    price: price || '',
+    note: note || '',
+    img: img || '',
+    want_rating: clampRating(want_rating),
+    images: sanitizeImages(images),
+  };
+  const cleanLink = sanitizeLink(link);
+  let { data, error } = await supabase
     .from('shopping_items')
-    .insert({
-      username,
-      store: store || 'watsons',
-      name: String(name).trim(),
-      price: price || '',
-      note: note || '',
-      img: img || '',
-      want_rating: clampRating(want_rating),
-      images: sanitizeImages(images),
-    })
+    .insert(cleanLink ? { ...row, link: cleanLink } : row)
     .select()
     .single();
+  if (error && cleanLink && /link/i.test(error.message)) {
+    return res.status(500).json({ error: '링크 저장용 컬럼이 아직 없어요 (schema.sql 마지막 줄을 Supabase에서 실행해 주세요)' });
+  }
 
   if (error) return res.status(500).json({ error: error.message });
   res.status(201).json(data);
@@ -258,7 +283,7 @@ app.put('/api/users/:username/items/:id', async (req, res) => {
   const username = normalizeUsername(req.params.username);
   if (!username) return res.status(400).json({ error: 'invalid username' });
 
-  const { store, name, price, note, img, want_rating, images } = req.body || {};
+  const { store, name, price, note, img, want_rating, images, link } = req.body || {};
   const updates = {};
   if (store !== undefined) updates.store = store;
   if (name !== undefined) updates.name = String(name).trim();
@@ -267,8 +292,9 @@ app.put('/api/users/:username/items/:id', async (req, res) => {
   if (img !== undefined) updates.img = img;
   if (want_rating !== undefined) updates.want_rating = clampRating(want_rating);
   if (images !== undefined) updates.images = sanitizeImages(images);
+  if (link !== undefined) updates.link = sanitizeLink(link);
 
-  const { data, error } = await supabase
+  let { data, error } = await supabase
     .from('shopping_items')
     .update(updates)
     .eq('id', req.params.id)
@@ -276,6 +302,9 @@ app.put('/api/users/:username/items/:id', async (req, res) => {
     .select()
     .single();
 
+  if (error && /link/i.test(error.message)) {
+    return res.status(500).json({ error: '링크 저장용 컬럼이 아직 없어요 (schema.sql 마지막 줄을 Supabase에서 실행해 주세요)' });
+  }
   if (error) return res.status(500).json({ error: error.message });
   if (!data) return res.status(404).json({ error: 'not found' });
   res.json(data);
