@@ -98,14 +98,65 @@ body{
 }
 
 @media (max-width: 640px){
-  body{ padding:18px 14px 60px; }
-  .grid{ grid-template-columns:repeat(2, 1fr); gap:10px; }
-  .overlay{ padding:10px 10px 10px; }
-  .overlay .name{ font-size:14.5px; margin:0 0 4px; }
-  .overlay .price{ font-size:11.5px; }
-  .overlay .rating{ font-size:10px; }
-  .overlay .note{ font-size:10px; -webkit-line-clamp:1; }
-  .tag{ font-size:9px; padding:3px 6px; }
+  body{ padding:18px 16px 72px; }
+  .title-row{ gap:8px; margin-bottom:14px; }
+  .title-row h1{ font-size:21px; line-height:1.3; }
+  .usernamebar{ font-size:15px; }
+  .title-icons .icon-toggle, .icon-toggle{ width:42px; height:42px; font-size:17px; }
+  .toolbar{ gap:10px; margin-bottom:18px; }
+  .tabs{ gap:8px; }
+  .tab{ min-height:42px; padding:8px 14px; font-size:15px; border-radius:10px; }
+  .tab .n{ font-size:13px; }
+  .purchase-filter{ min-height:42px; padding:8px 14px; font-size:14.5px; }
+  .grid{ grid-template-columns:1fr; gap:16px; }
+  .card.view{ aspect-ratio:4/5; border-radius:14px; }
+  .overlay{ padding:48px 16px 16px; }
+  .overlay .name{ font-size:20px; line-height:1.3; margin:0 0 8px; }
+  .overlay .price-row{ margin:0 0 6px; }
+  .overlay .price{ font-size:16px; font-weight:700; }
+  .overlay .rating{ font-size:14px; }
+  .overlay .note{ font-size:13.5px; line-height:1.55; -webkit-line-clamp:2; }
+  .tag{ top:12px; left:12px; font-size:12px; padding:5px 9px; }
+  .editbar{ top:12px; right:12px; gap:8px; }
+  .editbtn{ width:38px; height:38px; font-size:17px; }
+  .card-link{ top:12px; right:12px; width:38px; height:38px; font-size:18px; }
+
+  .lightbox{ padding:12px; }
+  .lightbox-inner{ max-width:none; max-height:94vh; border-radius:16px; }
+  .lightbox-close{ width:38px; height:38px; font-size:17px; top:10px; right:10px; }
+  .slide-nav{ width:40px; height:40px; font-size:20px; }
+  .lightbox-info{ padding:18px 18px 22px; }
+  .lightbox-info .name{ font-size:21px; line-height:1.3; margin:0 0 10px; }
+  .lightbox-info .price{ font-size:17px; font-weight:700; }
+  .lightbox-info .rating{ font-size:16px; }
+  .lightbox-info .note{ font-size:15px; line-height:1.75; }
+  .item-link{ display:block; text-align:center; margin-top:16px; padding:13px 16px; font-size:15px; }
+  .lightbox-actions{ margin-top:16px; gap:10px; }
+  .lightbox-actions .btn{ padding:10px 16px; font-size:14.5px; min-height:42px; }
+  .share-icon-btn, .action-icon-btn, .purchase-status-btn{ width:42px; height:42px; min-width:42px; font-size:17px; }
+  .purchase-status-btn{ min-width:64px; font-size:14px; }
+
+  .editform{ gap:10px; }
+  .editform label{ font-size:13px; margin-top:6px; }
+  .editform input[type="text"], .editform input[type="url"], .editform select, .editform textarea{ padding:12px; font-size:16px; border-radius:9px; }
+  .editform textarea{ min-height:96px; }
+  .formbtns .btn{ flex:1; min-height:46px; font-size:15px; }
+  .lightbox-thumbs .thumbwrap, .addphoto{ width:72px; height:72px; }
+  .confirmBox, .cloneBox{ padding:20px; }
+  .confirmBox p{ font-size:15.5px; }
+  .confirmBtns .btn, .cloneBtns .btn{ min-height:44px; font-size:15px; }
+  .cloneItemName{ font-size:15px; }
+  .cloneItemMeta{ font-size:13px; }
+  .cloneUser{ padding:10px 14px; font-size:14.5px; }
+  .tagEditFields input{ font-size:16px; }
+  .footer-note{ font-size:12.5px; line-height:1.6; }
+}
+@media (min-width: 481px) and (max-width: 640px){
+  .grid{ grid-template-columns:repeat(2, 1fr); }
+  .overlay .name{ font-size:18px; }
+}
+@media (hover:none){
+  .card.view{ cursor:pointer; }
 }
 
 .card{ position:relative; }
@@ -361,6 +412,6 @@ body{
 </div>
 
 <script src="config.js?v=8"></script>
-<script src="price-format.js?v=1"></script><script src="app.js?v=27"></script>
+<script src="price-format.js?v=1"></script><script src="app.js?v=28"></script>
 </body>
 </html>
