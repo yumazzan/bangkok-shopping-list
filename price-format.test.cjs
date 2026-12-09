@@ -12,4 +12,6 @@ assert.equal(f('395바트 (3개 599바트 프로모션)'), '฿395 (약 ₩15,80
 assert.equal(f(''), '가격 미기재');
 assert.equal(f('현장 확인'), '현장 확인');
 assert.equal(f('฿175 (약 ₩7,500)'), '฿175 (약 ₩7,500)');
-console.log('10 price formatting checks passed');
+assert.equal(f('NT$40~50'), 'NT$40~50 (약 ₩1,600~2,000)');
+assert.equal(f('NT$39'), 'NT$39 (약 ₩1,600)');
+console.log('12 price formatting checks passed');

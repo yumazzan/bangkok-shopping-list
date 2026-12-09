@@ -2,6 +2,17 @@
 function formatBangkokPrice(value) {
   let text = String(value ?? '').trim();
   if (!text) return '가격 미기재';
+  // 대만 달러(NT$)는 1 NT$ ≈ ₩40 기준으로 100원 단위 반올림해 한화를 덧붙입니다.
+  if (/NT\$/i.test(text) && !text.includes('₩')) {
+    const n = '[\\d,]+(?:\\.\\d+)?';
+    const twd = new RegExp(`NT\\$\\s*(${n}(?:\\s*[~–-]\\s*${n})?)`, 'gi');
+    return text.replace(twd, (m, r) => {
+      const nums = r.replace(/,/g, '').split(/\s*[~–-]\s*/).map(Number);
+      const krw = nums.map(v => Math.max(100, Math.round(v * 40 / 100) * 100).toLocaleString('ko-KR'));
+      const sep = /~/.test(r) ? '~' : '–';
+      return `${m} (약 ₩${krw.join(sep)})`;
+    });
+  }
   const number = '[\\d,]+(?:\\.\\d+)?';
   const range = `${number}(?:\\s*[~–-]\\s*${number})?`;
   const wonPattern = new RegExp(`(?:₩\\s*(${range})(천|만)?(?:\\s*원)?|(${range})(천|만)?\\s*원)`);
