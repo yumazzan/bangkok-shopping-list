@@ -1,6 +1,7 @@
 <!DOCTYPE html>
 <html lang="ko">
 <head>
+<base href="/">
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>방콕 쇼핑리스트</title>
@@ -411,6 +412,39 @@ body{
 </div>
 
 <script src="config.js?v=8"></script>
-<script src="price-format.js?v=2"></script><script src="app.js?v=30"></script>
+<script src="price-format.js?v=2"></script>
+<script src="user-code.js?v=1"></script>
+<script>
+(async function () {
+  const q = new URLSearchParams(location.search);
+  let user = (q.get('user') || '').trim();
+  const item = (q.get('item') || '').trim();
+  const m = location.pathname.match(/^\/l\/([0-9a-f]{10})/);
+  const id = q.get('id') || (m && m[1]) || '';
+  if (!user && id) {
+    user = BKK.lookup(id);
+    if (!user) {
+      try {
+        const res = await fetch(window.API_BASE.replace(/\/$/, '') + '/api/user-profiles');
+        const profiles = await res.json();
+        for (const pr of profiles) {
+          if (await BKK.codeFor(pr.username) === id) { user = pr.username; break; }
+        }
+      } catch (e) {}
+    }
+  }
+  if (user) {
+    const code = await BKK.codeFor(user);
+    BKK.remember(code, user);
+    if (!m || m[1] !== code) {
+      history.replaceState({}, '', '/l/' + code + (item ? '?item=' + encodeURIComponent(item) : ''));
+    }
+  }
+  window.BKK_USER = user;
+  const sc = document.createElement('script');
+  sc.src = 'app.js?v=31';
+  document.body.appendChild(sc);
+})();
+</script>
 </body>
 </html>

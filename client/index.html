@@ -97,14 +97,17 @@
   </div>
 
 <script src="config.js?v=4"></script>
+<script src="user-code.js?v=1"></script>
 <script>
 function apiUrl(path) {
   return window.API_BASE.replace(/\/$/, '') + path;
 }
 
-function goToUser(name) {
+async function goToUser(name) {
   if(name==='시니'){window.location.href='https://picknote-market.vercel.app/notes/1';return;}
-  window.location.href = 'list.html?user=' + encodeURIComponent(name);
+  const code = await BKK.codeFor(name);
+  BKK.remember(code, name);
+  window.location.href = '/l/' + code;
 }
 
 function renderButtons(profiles) {

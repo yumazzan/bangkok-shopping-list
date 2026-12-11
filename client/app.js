@@ -39,7 +39,7 @@ function allStoreKeys() {
 }
 
 const params = new URLSearchParams(window.location.search);
-const username = (params.get('user') || '').trim();
+const username = (window.BKK_USER || params.get('user') || '').trim();
 const sharedItemId = (params.get('item') || '').trim();
 if (!username) {
   window.location.href = 'index.html';
