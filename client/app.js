@@ -16,6 +16,14 @@ const CUSTOM_STORE_PALETTE = [
   { bg:'#ffe4e6', fg:'#be123c' },
 ];
 
+const KEYWORD_META = [
+  { re:/마트|편의점/, icon:'🏪', bg:'#dbe9fe', fg:'#2f5fd6' },
+  { re:/드럭|약국|잡화|화장품|뷰티/, icon:'💊', bg:'#fde3ec', fg:'#c22a70' },
+  { re:/기념|선물/, icon:'🎁', bg:'#ffe7c7', fg:'#b8620b' },
+  { re:/과일|시장|야시장|푸드/, icon:'🍉', bg:'#dcf5e3', fg:'#1f8a4c' },
+  { re:/백화점|쇼핑몰|몰/, icon:'🏬', bg:'#ece1fb', fg:'#7440d6' },
+];
+
 function hashStr(s) {
   let h = 0;
   for (let i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) | 0;
@@ -28,8 +36,9 @@ function metaFor(key) {
     label: customStoreLabels[key] || STORE_META[key].label,
     icon: customStoreIcons[key] || STORE_META[key].icon,
   };
-  const c = CUSTOM_STORE_PALETTE[hashStr(key) % CUSTOM_STORE_PALETTE.length];
-  return { label: customStoreLabels[key] || key, icon: customStoreIcons[key] || '🏷️', bg: c.bg, fg: c.fg };
+  const kw = KEYWORD_META.find(m => m.re.test(key));
+  const c = kw || CUSTOM_STORE_PALETTE[hashStr(key) % CUSTOM_STORE_PALETTE.length];
+  return { label: customStoreLabels[key] || key, icon: customStoreIcons[key] || (kw ? kw.icon : '🏷️'), bg: c.bg, fg: c.fg };
 }
 
 function allStoreKeys() {
